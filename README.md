@@ -4,7 +4,7 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
-## Version 2026-11-12c (use this version; do not reuse an older folder)
+## Version 2026-11-12c
 
 2026-11-12c: adds `results-laptop-2026-11-12.json`, the paper run on the Intel Core i7-12700H laptop (runtime 14 min, Python 3.12.10); `fill_paper.py` also fills the agreement between computed and measured escrow time. No change to the measurement code.
 
@@ -45,13 +45,6 @@ A rerun of the paper profile (same seed) with the code in this folder reproduced
    cmd /c start /affinity FFF /wait /b .\.venv\Scripts\python.exe main.py
    ```
    (On a CPU without efficiency cores: `python main.py`.)
-7b. (Optional) A results file of your own from an older code version can be updated without a full rerun: `python update_costs.py <your results file> "an Intel Core i7-12700H"` (about a minute). This recomputes only the cost model; the functional runs and timings stay those of the older run.
-8. Copy the numbers into the paper:
-   ```
-   python fill_paper.py results-laptop-2026-11-12.json ..\paper\main.tex   (after your own rerun: results.json)
-   ```
-   Only the blocks between the `%%...-BEGIN` / `%%...-END` markers in `main.tex` are rewritten.
-
 ## Layout
 
 - `main.py` – parameters (profiles `paper` and `quick`) and the run order E4, E1, E2, E3.
@@ -62,4 +55,5 @@ A rerun of the paper profile (same seed) with the code in this folder reproduced
 - `papr_tc/security.py` – E1 exact hypergeometric committee-sampling bounds.
 - `papr_tc/costs.py` – E3 analytic size and cost model at deployment sizes.
 - `papr_tc/bench.py` – E4 micro-benchmarks.
-- `fill_paper.py` – writes results.json numbers into main.tex.
+- `fill_paper.py` – copies the numbers of a results file into the LaTeX source of the paper.
+- `update_costs.py` – recomputes the cost model of an existing results file (timings unchanged).
