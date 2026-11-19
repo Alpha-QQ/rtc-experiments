@@ -10,7 +10,7 @@ import platform
 import sys
 import time
 
-from papr_tc import bench, costs, security, experiments
+from papr_tc import bench, costs, security, experiments, refresh_run
 from papr_tc import group as grp
 
 CONFIG = {
@@ -21,31 +21,40 @@ CONFIG = {
         # E1 committee-sampling bounds
         "population_N": 100_000,
         "rhos": [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40],
-        "main_n": 100, "main_k_R2": 26, "main_t_z": 50,
+        "main_n": 100, "main_k_R2": 40, "main_t_z": 50,
         "target_log2": -40,
         "min_committee_rhos": [0.10, 0.15, 0.20, 0.25, 0.30],
         # E2 functional prototype (small parameters; MPC simulated)
         "functional": {"n": 9, "k": 3, "t_z": 5, "epochs": 3, "trace_runs": 20,
-                       "trace_eps": [1.0, 0.5], "trace_cap": 600},
+                       "trace_runs_half": 10, "trace_eps": [1.0, 0.5], "trace_cap": 600},
         "protocol_timing_reps": 10,
         # E3 cost model at deployment sizes: (n, k, t_z)
-        "cost_points": [[25, 7, 13], [50, 13, 25], [100, 26, 50], [200, 51, 100], [400, 101, 200]],
+        "cost_points": [[25, 10, 13], [50, 20, 25], [100, 40, 50], [200, 80, 100], [400, 160, 200]],
         "epochs": 4,
         "trace_eps": 0.5, "trace_delta_log2": -40,
         # E4 micro-benchmarks
         "bench_reps": 400, "bench_msm_size": 400,
         # escrow timing at real ciphertext size (letters = n * epochs)
         "escrow_timing_letters": 400, "escrow_timing_reps": 5,
+        # E5 distributed refresh (real messages, no ideal functionality): one
+        # measured refresh per (n, k, t_z) with windows of refresh_E epochs, a
+        # roll-over run over refreshes > E epochs, and a run with injected faults
+        "refresh_E": 4,
+        "refresh_points": [[25, 10, 13], [50, 20, 25], [100, 40, 50]],
+        "refresh_rollover": {"n": 25, "k": 10, "t_z": 13, "E": 4, "refreshes": 5},
+        "refresh_faults": {"n": 9, "k": 3, "t_z": 5, "E": 2},
     },
 }
 CONFIG["quick"] = dict(CONFIG["paper"])
 CONFIG["quick"].update({
     "rhos": [0.10, 0.25], "min_committee_rhos": [0.20],
-    "functional": {"n": 7, "k": 2, "t_z": 4, "epochs": 3, "trace_runs": 4,
+    "functional": {"n": 7, "k": 2, "t_z": 4, "epochs": 3, "trace_runs": 4, "trace_runs_half": 2,
                    "trace_eps": [1.0], "trace_cap": 200},
-    "protocol_timing_reps": 3, "cost_points": [[100, 26, 50]],
+    "protocol_timing_reps": 3, "cost_points": [[100, 40, 50]],
     "bench_reps": 50, "bench_msm_size": 100,
     "escrow_timing_letters": 50, "escrow_timing_reps": 2,
+    "refresh_E": 2, "refresh_points": [[9, 3, 5]],
+    "refresh_rollover": {"n": 9, "k": 3, "t_z": 5, "E": 2, "refreshes": 3},
 })
 
 
@@ -111,6 +120,25 @@ def main(profile: str):
                                              cfg["trace_eps"], cfg["trace_delta_log2"])
                        for n, k, tz in cfg["cost_points"]]
 
+    print("E5 distributed refresh ...")
+    import random
+    e5 = {"points": [], "E": cfg["refresh_E"]}
+    for n, k, tz in cfg["refresh_points"]:
+        print(f"   refresh n={n} ...", flush=True)
+        e5["points"].append(refresh_run.run_refresh_experiment(n, k, tz, cfg["refresh_E"],
+                                                               random.Random(cfg["seed"] + n)))
+    ro = cfg["refresh_rollover"]
+    print(f"   roll-over n={ro['n']}, {ro['refreshes']} refreshes ...", flush=True)
+    e5["rollover"] = refresh_run.run_refresh_experiment(ro["n"], ro["k"], ro["t_z"], ro["E"],
+                                                        random.Random(cfg["seed"] + 1), refreshes=ro["refreshes"])
+    fd = cfg["refresh_faults"]
+    print("   fault-injection run ...", flush=True)
+    e5["faults"] = refresh_run.run_fault_demo(fd["n"], fd["k"], fd["t_z"], fd["E"], random.Random(cfg["seed"] + 2))
+    print("   attack regression tests ...", flush=True)
+    from papr_tc import attack_tests
+    e5["attack_tests"] = attack_tests.run_attack_tests()
+    res["E5_refresh"] = e5
+
     res["paper_numbers"] = paper_numbers(res)
     res["runtime_s"] = time.time() - t0
     res["machine_note"] = f"{platform.system()} {platform.machine()} python {platform.python_version()} (device-dependent: timings only)"
@@ -137,6 +165,14 @@ def paper_numbers(res):
     pn["mixed_epoch_caught"] = f"{t['mixed']['caught_at_least_one']}/{t['mixed']['runs']}"
     pn["mean_accused_single"] = t["single"]["mean_accused"]
     pn["mean_accused_mixed"] = t["mixed"]["mean_accused"]
+    pn["mixed_format_epoch_counts"] = t["mixed"]["format_epoch_counts"]
+    pn["mixed_mean_accused_by_format_epoch"] = t["mixed"]["mean_accused_by_format_epoch"]
+    h = f.get("tracing_half_eps0", {}).get("summary", {})
+    if h and h["single"]["runs"] + h["mixed"]["runs"] > 0:
+        pn["half_eps0_runs"] = h["single"]["runs"] + h["mixed"]["runs"]
+        pn["half_eps0_caught"] = h["single"]["caught_at_least_one"] + h["mixed"]["caught_at_least_one"]
+        pn["half_eps0_honest_accusations"] = h["single"]["honest_accused"] + h["mixed"]["honest_accused"]
+        pn["honest_accusations_all"] = pn["honest_accusations"] + pn["half_eps0_honest_accusations"]
     if "framing_P2" in f:
         pn["P2_victim_framed"] = f["framing_P2"]["victim_accused"]
     for c in res["E3_costs"]:
@@ -148,8 +184,6 @@ def paper_numbers(res):
             "escrow_ms": round(c["escrow_s"] * 1e3, 1),
             "escrow_verify_ms": round(c["escrow_verify_s"] * 1e3, 1),
             "refresh_comm_MB": round(c["refresh_comm_bytes_per_member"] / 2**20, 3),
-            "refresh_cpu_s_full_verify": round(c["refresh_cpu_s_per_member_full_verify"], 1),
-            "refresh_cpu_s_optimistic": round(c["refresh_cpu_s_per_member_optimistic"], 2),
             "trace_fast_calls_per_traitor": c["trace_fast_calls_per_traitor"],
             "trace_fast_T1": c["trace_fast_T1"], "trace_fast_T2": c["trace_fast_T2"],
             "trace_fast_delta_est_log2": round(c["trace_fast_delta_est_log2"], 1),
@@ -185,6 +219,24 @@ def paper_numbers(res):
             "ours_frame_log2": round(row["R2"]["frame_risk"], 1),
         }
     pn["min_committee"] = res["E1_min_committee"]
+    e5 = res.get("E5_refresh")
+    if e5:
+        for r in e5["points"]:
+            pn[f"refresh_n{r['n']}"] = {
+                "checks_pass": r["all_checks_pass"],
+                "MB_per_member": round(r["old_member_bytes_mean"] / 2**20, 2),
+                "cpu_s_per_member": round(r["old_member_cpu_s_total_mean"], 1),
+                "cpu_s_own": round(r["old_member_cpu_s_own_mean"], 2),
+                "cpu_s_public": round(r["old_member_cpu_s_public"], 1),
+                "public_share_of_cpu": round(r["old_member_cpu_s_public"] / r["old_member_cpu_s_total_mean"], 3),
+                "new_member_cpu_s": round(r["new_member_cpu_s_total_mean"], 1),
+                "new_member_MB": round(r["new_member_bytes_mean"] / 2**20, 2),
+                "wall_s": round(r["wall_s_last_refresh"], 1)}
+        pn["refresh_rollover_epochs"] = e5["rollover"]["refreshes"] + 1
+        pn["refresh_rollover_checks_pass"] = e5["rollover"]["all_checks_pass"]
+        pn["refresh_faults"] = e5["faults"]
+        pn["refresh_attack_tests_passed"] = e5["attack_tests"]["all_passed"]
+        pn["refresh_attack_tests"] = e5["attack_tests"]["attack_count"]
     return pn
 
 

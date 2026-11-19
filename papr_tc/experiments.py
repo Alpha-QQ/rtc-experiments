@@ -81,9 +81,10 @@ def full_state_coalition(era: Era, keys: dict, y_now: dict, y_next: dict, rng) -
     return {"coalition_size": len(keys), "opens_new_escrow": ct["C_M"] / K == new_pk}
 
 
-def tracing_campaign(era: Era, rng, runs: int, eps_list, cap) -> dict:
+def tracing_campaign(era: Era, rng, runs: int, eps_list, cap, eps0_factor=1.0) -> dict:
     """Random coalitions with k <= c_e < t_Z, single- and mixed-epoch decoders,
-    decoder success eps in eps_list. Honest accusations must be 0."""
+    decoder success eps in eps_list; the tracer's parameter is eps0 = eps0_factor*eps.
+    Honest accusations must be 0."""
     p = era.p
     out = []
     for r in range(runs):
@@ -95,9 +96,9 @@ def tracing_campaign(era: Era, rng, runs: int, eps_list, cap) -> dict:
             pool = sorted(i for (ee, i) in era.keys if ee == e)
             S[e] = set(rng.sample(pool, rng.randint(p.k, p.t_z - 1)))
         dec = CoalitionDecoder(era, S, random.Random(rng.random()), eps=eps)
-        accused, calls, T = trace(era, dec, eps, rng, cap_trials=cap)
+        accused, calls, T = trace(era, dec, eps * eps0_factor, rng, cap_trials=cap)
         bad = [(i, e) for (i, e) in accused if i not in S.get(e, set())]
-        out.append({"kind": kind, "eps": eps, "coalition": {str(e): len(v) for e, v in S.items()},
+        out.append({"kind": kind, "eps": eps, "eps0": eps * eps0_factor, "coalition": {str(e): len(v) for e, v in S.items()},
                     "accused": len(accused), "honest_accused": len(bad), "calls": calls, **T})
     summ = {}
     for kind in ("single", "mixed"):
@@ -106,7 +107,13 @@ def tracing_campaign(era: Era, rng, runs: int, eps_list, cap) -> dict:
                       "caught_at_least_one": sum(1 for o in rows if o["accused"] > 0),
                       "honest_accused": sum(o["honest_accused"] for o in rows),
                       "mean_accused": sum(o["accused"] for o in rows) / max(len(rows), 1),
-                      "mean_calls": sum(o["calls"] for o in rows) / max(len(rows), 1)}
+                      "mean_calls": sum(o["calls"] for o in rows) / max(len(rows), 1),
+                      "format_epoch_counts": {str(fe): sum(1 for o in rows if o["format_epoch"] == fe)
+                                              for fe in sorted({o["format_epoch"] for o in rows})},
+                      "mean_accused_by_format_epoch": {
+                          str(fe): sum(o["accused"] for o in rows if o["format_epoch"] == fe)
+                          / sum(1 for o in rows if o["format_epoch"] == fe)
+                          for fe in sorted({o["format_epoch"] for o in rows})}}
     return {"summary": summ, "runs": out}
 
 
@@ -145,6 +152,8 @@ def run_functional(cfg: dict, seed: int):
     out["correctness_epoch2"] = correctness(era, rng)
     out["stale_keys"] = stale_keys(era, rng, revoked)
     out["tracing"] = tracing_campaign(era, rng, cfg["trace_runs"], cfg["trace_eps"], cfg["trace_cap"])
+    out["tracing_half_eps0"] = tracing_campaign(era, rng, cfg.get("trace_runs_half", 0), cfg["trace_eps"],
+                                                cfg["trace_cap"], eps0_factor=0.5)
     if era.epoch < p.epochs:
         out["framing_P2"] = framing_demo(era, rng, cfg["trace_cap"])
     out["mpc_ops"] = dict(era.mpc.ops)

@@ -1,7 +1,10 @@
 """Analytic size and cost model. Counts follow the normal path of the protocol
-in the paper (no recovery, no complaints); the private openings of (a, rho) to
-the n new members in refresh step 3 (2 scalars each, about 6 KiB per member)
-are not counted. Times multiply counts by micro-benchmarked unit costs."""
+in the paper (no recovery, no complaints). Traffic counts t_z commitments per
+sharing, the opened values, the private openings of (a, rho) (2 scalars each),
+the multiplication proofs and the Feldman commitments of the new tags; it omits
+the encryption overhead of private messages and the per-epoch encryption keys
+(refresh_run.py measures both). Times multiply counts by micro-benchmarked unit
+costs."""
 import math
 
 
@@ -61,7 +64,9 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     # sharings each party deals: 3 per triple (preprocessing), 1 for its own key
     # (unscale), 1 per tag secret moved, n for the new tags of epoch e+E (GJKR),
     # n random masks u for the n inversions, k-1 random coefficients of f_{e+1},
-    # n random blinding values rho for the new key commitments
+    # and n Pedersen sharings of (0, 0) that re-randomise each new key's sharing
+    # before its private opening (the key commitment A_{e+1,i'} is derived from
+    # the Pedersen commitments of the key's sharing, so no extra blinding sharing)
     deal_count = 3 * mults + 1 + l_secrets + 3 * n + (k - 1)
     # Pedersen VSS: each of the n recipients receives its share s_i AND its
     # blinding share rho_i (2 scalars), plus t_z public commitments.
@@ -74,11 +79,11 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     # 5 scalars; 6 exponentiations to prove, 9 to verify). Opened shares carry
     # their Pedersen randomness and are checked against the commitments (one
     # extra scalar each, verified homomorphically with the share check).
-    mproof_b = 3 * elem_b + 5 * scalar_b
+    mproof_b = 2 * elem_b + 3 * scalar_b    # T1, T2, z1, z2, z3 (refresh_run.py)
     out["refresh_mult_proof_bytes_per_member"] = mults * mproof_b
-    # openings: d, f per multiplication and one per inversion (share + randomness);
-    # one partial commitment g^{a_j} h^{rho_j} per new key (A_{e+1,i'} in the exponent)
-    out["refresh_open_bytes_per_member"] = (2 * mults + n) * 2 * scalar_b + n * elem_b
+    # openings: d, f per multiplication and one per inversion (share + randomness),
+    # and the private opening of each new key's re-randomised sharing (2 scalars)
+    out["refresh_open_bytes_per_member"] = (2 * mults + n) * 2 * scalar_b + n * 2 * scalar_b
     # GJKR second phase for the n new tag secrets: each dealer also publishes
     # t_z Feldman commitments per new tag sharing (public value extraction)
     out["refresh_gjkr_extract_bytes_per_member"] = n * t_z * elem_b
@@ -117,8 +122,9 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     out["trace_fast_delta_est_log2"] = d_fast
     out["trace_fast_calls_per_traitor"] = calls_fast
     out["trace_fast_s_per_traitor"] = calls_fast * per_call_s
-    out["trace_fast_first_calls"] = calls_fast + epochs * T1
-    out["trace_fast_first_s"] = (calls_fast + epochs * T1) * per_call_s
+    # first traitor: test-epoch search (E estimates) and the run's final re-estimate of p0
+    out["trace_fast_first_calls"] = calls_fast + (epochs + 1) * T1
+    out["trace_fast_first_s"] = (calls_fast + (epochs + 1) * T1) * per_call_s
     # full tracer (Theorem 4): estimate all L+1 hybrids to precision
     # eps/(8 c_max); c_max = t_z-1 covers single-epoch decoders,
     # c_max = epochs*(t_z-1) covers every decoder of the era.

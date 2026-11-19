@@ -4,56 +4,80 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
-## Version 2026-11-12c
+## Version 2026-11-18e (use this version; do not reuse an older folder)
 
-2026-11-12c: adds `results-laptop-2026-11-12.json`, the paper run on the Intel Core i7-12700H laptop (runtime 14 min, Python 3.12.10); `fill_paper.py` also fills the agreement between computed and measured escrow time. No change to the measurement code.
+New compared with the last released version (2026-11-12c):
+- Setting R2 now uses k = 0.4 n (main example n = 100, k = 40, t_z = 50) in
+  E1, E3 and E5.
+- New experiment E5 (`papr_tc/refresh_run.py`): preprocessing and refresh run
+  as a distributed protocol, with no trusted party. Every member of the old and
+  the new committee is a separate object that holds only its own shares and
+  keys; messages go through an in-process bulletin board; private messages are
+  encrypted (ElGamal KEM on G1, SHAKE-256, HMAC-SHA256) under fresh per-refresh
+  keys that are erased afterwards; every share is checked against Pedersen
+  commitments.
+- Batching coefficients are drawn only after all posts of the round (the
+  recipient of a private opening uses its own random coefficients); a failed
+  batch is checked item by item and the culprit is blamed.
+- Complaints follow the paper's rule everywhere: the accused party publishes
+  the share and is blamed only if that share is invalid (also for several wrong
+  shares in one dealing, private openings and undecryptable messages). An
+  invalid P3 value goes to P4. A Feldman complaint is first checked against the
+  dealer's Pedersen commitments; a dealer with a bad Feldman commitment has its
+  tag secrets reconstructed in public from verified shares only.
+- The number, names and public constant terms of the sharings in every dealing
+  round are fixed by the protocol, not by the dealer; constant-term commitments
+  that a dealer does not post are taken from the public record. Posts of the
+  wrong shape or type (dealings, proofs, openings, complaints, including a
+  complaint that repeats an index) are rejected and their senders blamed. Each
+  dealing's format is checked once and the result reused.
+- The run stops with a clear error (instead of a wrong result) if fewer than t
+  valid shares or dealers remain in an opening, a public or private
+  reconstruction, P4 or the tag-layer
+  resharing, which can happen only if honest participation fails.
+- The fault-injection run covers 12 kinds of wrong messages and 3 silent
+  members (list in `FAULT_PLAN`); after every refresh the harness checks every
+  tag of the window and that expired tags are gone.
+- `papr_tc/attack_tests.py`: 47 attack regression tests (n = 9), run as part of
+  E5; results.json records each test and `all_passed`.
+- The prototype's decoders copy their keys when they are built; the tracing
+  campaign adds 10 runs with eps0 = eps/2.
 
-2026-11-12b: `main.py` defaults `machine_label` to the Intel Core i7-12700H laptop and records the Python version; `fill_paper.py` also fills the run time and Python version into the paper. No change to the measurements.
-
-Changes since 2026-11-08:
-- `papr_tc/protocol.py`: the batching coefficients of the escrow proof now hash the whole ciphertext (all components, C_0, C_R, C_M); the tracer's estimate count includes the re-estimate of p0 per accusation.
-- `papr_tc/costs.py`: refresh traffic counts every sharing a member deals (also the n new tag secrets, the n inversion masks and the k-1 coefficients of the new polynomial), the inversion openings and the partial key commitments; recovery costs are summed over all 3n triples; the escrow proof includes the re-randomised Pointcheval-Sanders signature and the verifier's 4 pairings; batching hashes are counted; the full tracer includes the test-epoch search (also in its statistical error); the tag-layer storage during a refresh (n(E+1) shares) is reported.
-- `papr_tc/security.py`: PAPR's threshold is ceil(n/2)+1 (was floor(n/2)+1, which differs for odd n and changed the smallest PAPR committees in Table 3).
-- the escrow carries C_0 = g^r, which fixes r before the batching coefficients (it is hashed into them and proven in the escrow proof); verifiers reject B = 1, C_R = 1 or C_0 = 1; the tracer gives decoders only the components, C_0 and C_R. Cost model: one element more, the 3 legacy prototype proof scalars removed (the Fischlin proof covers all relations, 5 scalars per repetition), 6/10 G1 exponentiations per Fischlin repetition for prover/verifier, L+4 exponentiations per tracer query.
-- tracer estimate count includes the final re-estimate of p0 (protocol.py and costs.py).
-- `results-ryzen-2026-11-11.json`: the run on the AMD Ryzen 7 7700 (2026-11-08) with the cost model and the committee-sampling bounds recomputed by the code above (no timing was re-measured; the functional runs and the escrow measurement are those of the 2026-11-08 code, before the batching change). Superseded by the laptop run.
-
-Machine of the paper run: laptop with an Intel Core i7-12700H (6 performance + 8 efficiency cores, 20 threads), 16 GB RAM, Windows 11 Home 25H2 (build 26200) x64, Python 3.12; all timings single-threaded, process restricted to the performance cores (logical processors 0-11, affinity mask FFF). The paper's numbers are taken from `results-laptop-2026-11-12.json`, the results.json of that run.
-Earlier run kept for reference (results-ryzen-2026-11-11.json): AMD Ryzen 7 7700 (8 cores, 16 threads), 32 GB RAM, Windows 11, Python 3.14.
-A rerun of the paper profile (same seed) with the code in this folder reproduced every functional outcome and every tracing run of that file.
+Time and memory of the paper profile on the Intel Core i7-12700H laptop: about
+40 minutes (the refresh at n = 100 alone takes about 15 minutes) and up to about
+5 GB of RAM. Close other programs.
 
 ## Windows (PowerShell), step by step
 
-1. Install Python 3.11, 3.12, 3.13 or 3.14 (64-bit) from https://www.python.org/downloads/ (tick "Add python.exe to PATH").
-2. Open PowerShell in this folder (the folder that contains `main.py`).
-3. Create and activate a virtual environment:
+1. Unzip into a NEW folder. Open PowerShell in the folder that contains `main.py`.
+2. Create the virtual environment and install the BLS12-381 backend (Python 3.11-3.14, 64-bit):
    ```
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -c "import py_arkworks_bls12381"
    ```
-   If activation is blocked: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then retry.
-4. Install the BLS12-381 backend:
-   ```
-   pip install -r requirements.txt
-   ```
-   Check it: `python -c "import py_arkworks_bls12381"` must print nothing. Without it, `python main.py` now stops at once (the MODP-2048 fallback would take days and is not what the paper reports); `python main.py --allow-fallback` forces it.
-5. `main.py` line 20 already has `"machine_label": "an Intel Core i7-12700H"`; change it only on another machine.
-   Laptop: plug in the charger, set Windows power mode to "Best performance", close other programs, keep the lid open and disable sleep during the run.
-6. Smoke test (about a minute): `python main.py quick`
-7. Full run (the paper profile; the tracing campaign takes the longest), restricted to the performance cores of an i7-12700H:
+   The last command must print nothing.
+3. `main.py` line 20 has `"machine_label": "an Intel Core i7-12700H"`; change it only on another machine.
+   Laptop: charger plugged in, Windows power mode "Best performance", lid open, sleep disabled.
+4. Smoke test (a few minutes): `.\.venv\Scripts\python.exe main.py quick`
+5. Paper run, restricted to the performance cores of the i7-12700H:
    ```
    cmd /c start /affinity FFF /wait /b .\.venv\Scripts\python.exe main.py
    ```
-   (On a CPU without efficiency cores: `python main.py`.)
+   It writes `results.json`. Send that file back.
+6. (Optional) Fill the paper yourself: `.\.venv\Scripts\python.exe fill_paper.py results.json <path to main.tex>`.
+   Only the blocks between `%%...-BEGIN` / `%%...-END` markers are rewritten.
+
 ## Layout
 
-- `main.py` – parameters (profiles `paper` and `quick`) and the run order E4, E1, E2, E3.
+- `main.py` – parameters (profiles `paper` and `quick`) and the run order E4, E1, E2, E3, E5 (with the attack tests).
 - `papr_tc/group.py` – group backend (BLS12-381 G1 via arkworks, MODP fallback).
 - `papr_tc/shamir.py` – Shamir sharing helpers.
-- `papr_tc/protocol.py` – escrow, partial decryption, combine, refresh (MPC as an ideal functionality), decoders, public tracer.
+- `papr_tc/protocol.py` – escrow, partial decryption, combine, functional refresh (MPC as an ideal functionality), decoders, public tracer.
+- `papr_tc/refresh_run.py` – E5 distributed preprocessing and refresh with real messages.
+- `papr_tc/attack_tests.py` – E5 attack regression tests (n = 9).
 - `papr_tc/experiments.py` – E2 functional tests (correctness, stale keys, tracing campaign, Proposition 2 framing demo).
 - `papr_tc/security.py` – E1 exact hypergeometric committee-sampling bounds.
 - `papr_tc/costs.py` – E3 analytic size and cost model at deployment sizes.
 - `papr_tc/bench.py` – E4 micro-benchmarks.
-- `fill_paper.py` – copies the numbers of a results file into the LaTeX source of the paper.
-- `update_costs.py` – recomputes the cost model of an existing results file (timings unchanged).
+- `fill_paper.py` – writes results.json numbers into main.tex.

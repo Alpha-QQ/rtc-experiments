@@ -176,24 +176,37 @@ class Era:
 # Decoders (adversarial boxes)
 # ======================================================================
 class CoalitionDecoder:
-    """Stateless box from the keys of coalition S_by_epoch plus sk_R. Each call
-    picks an epoch (mixing allowed) and a random k-subset of that epoch's
-    coalition; with probability 1 - eps it answers with garbage."""
+    """Stateless box from the keys of coalition S_by_epoch plus sk_R. Its only
+    input is the queried ciphertext: all its coins are derived from a hash of
+    that input and a seed fixed when the box is built, so rerunning it on the
+    same query gives the same answer. Each call picks an epoch (mixing allowed)
+    and a k-subset of that epoch's coalition; with probability 1 - eps (over
+    fresh ciphertexts) it answers with garbage."""
 
     def __init__(self, era: Era, S_by_epoch: dict, rng, eps=1.0):
-        self.era, self.S, self.rng, self.eps = era, S_by_epoch, rng, eps
+        # everything the box needs is copied in now: it never reads the Era again
+        self.S = {e: frozenset(v) for e, v in S_by_epoch.items()}
+        self.eps, self.k, self.sk_R = eps, era.p.k, era.sk_R
+        self.keys = {(e, i): era.keys[(e, i)][0] for e in self.S for i in self.S[e]}
+        self.seed = rng.getrandbits(128)
+
+    def _coins(self, ct):
+        parts = [self.seed, ct["C_0"], ct["C_R"]]
+        for lt in sorted(ct["c"]):
+            parts += [lt[0], lt[1], ct["c"][lt]]
+        return random.Random(hash_to_scalar("CoalitionDecoder", *parts))
 
     def __call__(self, ct):
-        era = self.era
-        if self.rng.random() > self.eps:
-            return G ** rand_scalar(self.rng)
+        rng = self._coins(ct)
+        if rng.random() > self.eps:
+            return G ** rand_scalar(rng)
         usable = [e for e in sorted(self.S) if all((e, i) in ct["c"] for i in self.S[e])]
         if not usable:  # no component for any of its keys: cannot decrypt
-            return G ** rand_scalar(self.rng)
-        e = self.rng.choice(usable)
-        sub = sorted(self.rng.sample(sorted(self.S[e]), era.p.k))
-        ds = [ct["c"][(e, i)] ** era.keys[(e, i)][0] for i in sub]
-        return multiexp(ds, lagrange_at_zero(sub)) * (ct["C_R"] ** era.sk_R)
+            return G ** rand_scalar(rng)
+        e = rng.choice(usable)
+        sub = sorted(rng.sample(sorted(self.S[e]), self.k))
+        ds = [ct["c"][(e, i)] ** self.keys[(e, i)] for i in sub]
+        return multiexp(ds, lagrange_at_zero(sub)) * (ct["C_R"] ** self.sk_R)
 
 
 class FramingDecoder:
@@ -203,16 +216,16 @@ class FramingDecoder:
 
     def __init__(self, era: Era, e: int, S: list, victim: int):
         assert len(S) >= era.p.t_z
-        self.era, self.victim = era, (e + 1, victim)
+        self.victim, self.sk_R = (e + 1, victim), era.sk_R  # no reference to the Era is kept
         sub = sorted(S)[: era.p.k]
         plain = [era.keys[(e, i)][0] * era.mpc.y[(e, i)] % ORDER for i in sub]
         x = sum(l * s for l, s in zip(lagrange_at_zero(sub), plain)) % ORDER
         self.key = x * inv(era.mpc.y[self.victim]) % ORDER
 
     def __call__(self, ct):
-        if self.victim not in ct["c"]:
-            return G ** rand_scalar(self.era.rng)
-        return (ct["c"][self.victim] ** self.key) * (ct["C_R"] ** self.era.sk_R)
+        if self.victim not in ct["c"]:  # deterministic answer: no outside coins
+            return IDENTITY
+        return (ct["c"][self.victim] ** self.key) * (ct["C_R"] ** self.sk_R)
 
 
 # ======================================================================
@@ -246,7 +259,7 @@ def trace(era: Era, decoder, eps: float, rng, delta_log2=-40, max_traitors=None,
                 ct["c"][lt] = G ** rand_scalar(rng)
             calls += 1
             # the decoder sees only the components, C_0 and C_R (no C_M, no proof)
-            ok += decoder({"c": ct["c"], "C_0": ct["C_0"], "C_R": ct["C_R"], "created": ct["created"]}) == K
+            ok += decoder({"c": ct["c"], "C_0": ct["C_0"], "C_R": ct["C_R"]}) == K
         return ok / T
 
     L_max = len(era.window(1))
