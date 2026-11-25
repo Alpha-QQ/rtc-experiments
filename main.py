@@ -3,11 +3,150 @@ Publicly Auditable Privacy Revocation".
 
 Edit CONFIG below, then run:   python main.py            (profile "paper")
                          or:   python main.py quick      (small smoke test)
+If `python` is not 3.11-3.14, main.py reruns itself with Python 3.12 (else 3.13,
+3.11) through the `py` launcher, and installs requirements.txt if needed.
 All device-independent settings and results go to ONE file: results.json.
 """
+import os
+import sys
+
+SUPPORTED = ((3, 12), (3, 13), (3, 11))    # py_arkworks_bls12381 has wheels for these
+
+
+PY312_INSTALLER = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe"
+
+
+def _works(cmd, want):
+    """True if `cmd` starts a 64-bit Python of version `want`."""
+    import subprocess
+    try:
+        out = subprocess.run(cmd + ["-c", "import sys,struct;print(sys.version_info[0],sys.version_info[1],"
+                                          "struct.calcsize('P')*8)"],
+                             capture_output=True, text=True, timeout=60).stdout.split()
+        return out == [str(want[0]), str(want[1]), "64"]
+    except Exception:
+        return False
+
+
+def _find_python(want):
+    """Look for Python `want` = (3, x): py launcher, PATH, then the usual install folders."""
+    import os
+    import shutil
+    tag = "%d%d" % want
+    cands = []
+    local = os.environ.get("LOCALAPPDATA", "")
+    for launcher in (shutil.which("py"), os.path.join(local, "Programs", "Python", "Launcher", "py.exe"),
+                     os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "py.exe")):
+        if launcher and os.path.isfile(launcher):
+            cands.append([launcher, "-%d.%d" % want])
+    for name in ("python%d.%d" % want, "python%d.%d.exe" % want):
+        exe = shutil.which(name)
+        if exe:
+            cands.append([exe])
+    roots = [os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python"),
+             os.environ.get("ProgramFiles", r"C:\Program Files"),
+             os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+             "C:\\", os.path.join(os.environ.get("USERPROFILE", ""), "AppData", "Local", "Programs", "Python")]
+    for root in roots:
+        if root:
+            cands.append([os.path.join(root, "Python" + tag, "python.exe")])
+            cands.append([os.path.join(root, "Python", "Python" + tag, "python.exe")])
+    import glob
+    cands.append([os.path.join(local, "Microsoft", "WindowsApps", "python%d.%d.exe" % want)])
+    cands += [[c] for c in glob.glob(os.path.join(local, "Programs", "Python", "Python" + tag + "*", "python.exe"))]
+    seen = set()
+    for c in cands:
+        key = tuple(c)
+        if key in seen:
+            continue
+        seen.add(key)
+        if os.path.isfile(c[0]) and _works(c, want):
+            return c
+    return None
+
+
+def _install_python312():
+    """Install Python 3.12 for the current user (no admin rights): winget if
+    present, else the official python.org installer in quiet mode."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    if os.name != "nt":
+        return
+    winget = shutil.which("winget")
+    if winget:
+        print("installing Python 3.12 with winget (one time) ...", flush=True)
+        subprocess.call([winget, "install", "-e", "--id", "Python.Python.3.12", "--scope", "user",
+                         "--silent", "--accept-package-agreements", "--accept-source-agreements"])
+        if _find_python((3, 12)):
+            return
+    import urllib.request
+    exe = os.path.join(tempfile.gettempdir(), "python-3.12.10-amd64.exe")
+    print("downloading the Python 3.12 installer from python.org (one time) ...", flush=True)
+    urllib.request.urlretrieve(PY312_INSTALLER, exe)
+    print("installing Python 3.12 for this user (one time, about 1-2 minutes) ...", flush=True)
+    subprocess.call([exe, "/quiet", "InstallAllUsers=0", "PrependPath=0", "Include_launcher=1",
+                     "Include_test=0", "Shortcuts=0"])
+
+
+def _ensure_python():
+    """If started with another Python (for example an older default `python`),
+    find Python 3.12 (else 3.13 or 3.11) and rerun this script with it; if none
+    is installed, install Python 3.12 first. The child keeps the CPU affinity of
+    this process, so the P-core binding stays."""
+    import struct
+    if sys.version_info[:2] in SUPPORTED + ((3, 14),) and struct.calcsize("P") == 8:
+        return
+    import subprocess
+    here = sys.version_info[:2]
+    for want in SUPPORTED:
+        cmd = _find_python(want)
+        if cmd:
+            break
+    else:
+        try:
+            _install_python312()
+        except Exception as exc:
+            print("automatic installation of Python 3.12 failed: %s" % exc, flush=True)
+        cmd, want = _find_python((3, 12)), (3, 12)
+    if not cmd:
+        sys.exit("Python 3.12 is required, but this is Python %d.%d and Python 3.12 could not be found "
+                 "or installed. Install it from %s and run again." % (here + (PY312_INSTALLER,)))
+    print("Python %d.%d found (%s); rerunning main.py with it (this Python is %d.%d)."
+          % (want + (" ".join(cmd),) + here), flush=True)
+    sys.exit(subprocess.call(cmd + [os.path.abspath(sys.argv[0])] + sys.argv[1:]))
+
+
+def _ensure_packages():
+    """Install requirements.txt once if the BLS12-381 package is missing."""
+    import importlib
+    import os
+    import subprocess
+    try:
+        importlib.import_module("py_arkworks_bls12381")
+        return
+    except ImportError:
+        pass
+    req = os.path.join(os.path.dirname(os.path.abspath(__file__)), "requirements.txt")
+    print("installing py_arkworks_bls12381 from requirements.txt (one time) ...", flush=True)
+    pip = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r", req]
+    if subprocess.call([sys.executable, "-m", "pip", "--version"], stdout=subprocess.DEVNULL) != 0:
+        subprocess.call([sys.executable, "-m", "ensurepip", "--upgrade"])
+    if subprocess.call(pip) != 0:
+        subprocess.call(pip + ["--user"])
+    importlib.invalidate_caches()
+    import site
+    if site.getusersitepackages() not in sys.path:
+        sys.path.append(site.getusersitepackages())
+
+
+if __name__ == "__main__":
+    _ensure_python()
+    _ensure_packages()
+
 import json
 import platform
-import sys
 import time
 
 from papr_tc import bench, costs, security, experiments, refresh_run
@@ -94,8 +233,8 @@ def main(profile: str):
     print(f"[profile={profile}] backend: {grp.BACKEND}")
     if "fallback" in grp.BACKEND and profile == "paper" and "--allow-fallback" not in sys.argv:
         sys.exit("BLS12-381 package not found: the slow fallback group would take days and its timings are not "
-                 "the paper's. Install it first:  py -m pip install -r requirements.txt  "
-                 "(needs Python 3.11-3.14, 64-bit), then run  py main.py  again. "
+                 "the paper's, and installing it from requirements.txt failed (see the pip messages above; "
+                 "it needs 64-bit Python 3.11-3.14). "
                  "To run anyway, add --allow-fallback.")
 
     print("E4 micro-benchmarks ...")

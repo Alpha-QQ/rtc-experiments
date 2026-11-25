@@ -2,7 +2,7 @@
 in the paper (no recovery, no complaints). Traffic counts t_z commitments per
 sharing, the opened values, the private openings of (a, rho) (2 scalars each),
 the multiplication proofs and the Feldman commitments of the new tags; it omits
-the encryption overhead of private messages and the per-epoch encryption keys
+the encryption overhead of private messages and the per-refresh encryption keys
 (refresh_run.py measures both). Times multiply counts by micro-benchmarked unit
 costs."""
 import math

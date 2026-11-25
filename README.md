@@ -4,9 +4,35 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
-## Version 2026-11-18e (use this version; do not reuse an older folder)
+## Version 2026-11-20b (use this version; do not reuse an older folder)
 
-New compared with the last released version (2026-11-12c):
+New compared with 2026-11-19 (experiment code unchanged, only the start-up):
+- If `python` is not Python 3.11-3.14 (for example Python 3.9), `main.py`
+  looks for Python 3.12 (else 3.13, then 3.11): first through the `py`
+  launcher, then on PATH, then in the usual install folders
+  (`%LOCALAPPDATA%\Programs\Python\Python312`, `C:\Program Files\Python312`,
+  `C:\Python312`). If none is found, it installs Python 3.12 for the current
+  user (winget, else the official python.org installer in quiet mode; no admin
+  rights needed) and reruns itself with it. The rerun keeps the CPU affinity,
+  so the P-core binding stays.
+- If `py_arkworks_bls12381` is missing, `main.py` installs `requirements.txt`
+  once by itself. No virtual environment or manual pip step is needed.
+
+## Version 2026-11-19
+
+New compared with 2026-11-18e:
+- Every private message is bound to its context (committee/epoch, round,
+  sender, recipient): the context enters the key derivation and the HMAC, so a
+  ciphertext copied into another member's post does not decrypt. The context is
+  taken from the board's attribution of the post, never from the post itself.
+  Two new regression tests: a dealer that reposts an honest dealer's P1 dealing,
+  with or without claiming the honest dealer as sender, is blamed.
+- The key derivation, the batching coefficients and the multiplication-proof
+  challenges carry domain-separation prefixes (the challenge also hashes the
+  committee label).
+- Posted bytes are unchanged (checked for n = 25: identical to 2026-11-18e).
+
+New in 2026-11-18e compared with 2026-11-12c:
 - Setting R2 now uses k = 0.4 n (main example n = 100, k = 40, t_z = 50) in
   E1, E3 and E5.
 - New experiment E5 (`papr_tc/refresh_run.py`): preprocessing and refresh run
@@ -38,35 +64,31 @@ New compared with the last released version (2026-11-12c):
 - The fault-injection run covers 12 kinds of wrong messages and 3 silent
   members (list in `FAULT_PLAN`); after every refresh the harness checks every
   tag of the window and that expired tags are gone.
-- `papr_tc/attack_tests.py`: 47 attack regression tests (n = 9), run as part of
+- `papr_tc/attack_tests.py`: 49 attack regression tests (n = 9), run as part of
   E5; results.json records each test and `all_passed`.
 - The prototype's decoders copy their keys when they are built; the tracing
   campaign adds 10 runs with eps0 = eps/2.
 
 Time and memory of the paper profile on the Intel Core i7-12700H laptop: about
-40 minutes (the refresh at n = 100 alone takes about 15 minutes) and up to about
+51 minutes (the refresh at n = 100 alone takes about 19 minutes) and up to about
 5 GB of RAM. Close other programs.
+
+The numbers in the paper come from `results-laptop-2026-11-20.json` (the run of
+this version on that laptop); a new run writes `results.json`.
 
 ## Windows (PowerShell), step by step
 
 1. Unzip into a NEW folder. Open PowerShell in the folder that contains `main.py`.
-2. Create the virtual environment and install the BLS12-381 backend (Python 3.11-3.14, 64-bit):
-   ```
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   .\.venv\Scripts\python.exe -c "import py_arkworks_bls12381"
-   ```
-   The last command must print nothing.
-3. `main.py` line 20 has `"machine_label": "an Intel Core i7-12700H"`; change it only on another machine.
+   Any `python` works (even 3.9): `main.py` finds or installs Python 3.12 by
+   itself. An internet connection is needed on the first run.
+2. `main.py` line 20 has `"machine_label": "an Intel Core i7-12700H"`; change it only on another machine.
    Laptop: charger plugged in, Windows power mode "Best performance", lid open, sleep disabled.
-4. Smoke test (a few minutes): `.\.venv\Scripts\python.exe main.py quick`
-5. Paper run, restricted to the performance cores of the i7-12700H:
+3. Smoke test (a few minutes): `python main.py quick`
+4. Paper run, restricted to the performance cores of the i7-12700H:
    ```
-   cmd /c start /affinity FFF /wait /b .\.venv\Scripts\python.exe main.py
+   cmd /c start /affinity FFF /wait /b python main.py
    ```
    It writes `results.json`. Send that file back.
-6. (Optional) Fill the paper yourself: `.\.venv\Scripts\python.exe fill_paper.py results.json <path to main.tex>`.
-   Only the blocks between `%%...-BEGIN` / `%%...-END` markers are rewritten.
 
 ## Layout
 

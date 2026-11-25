@@ -3,7 +3,7 @@
 Unlike protocol.IdealMPC, nothing here is computed by a trusted party. Every
 member of C_e and C_{e+1} is a separate object that holds only its own shares
 and keys; all messages go through an in-process bulletin board, private
-messages are encrypted under the recipient's per-epoch key (ElGamal KEM on
+messages are encrypted under the recipient's per-refresh key (hashed ElGamal on
 G1, SHAKE-256 keystream, HMAC-SHA256), and every received share is checked
 against the dealer's Pedersen commitments.
 
@@ -104,7 +104,7 @@ def coeffs_from(seed: bytes, count: int):
     out = []
     ctr = 0
     while len(out) < count:
-        d = hashlib.sha512(seed + ctr.to_bytes(4, "big")).digest()
+        d = hashlib.sha512(b"RTC-batch|" + seed + ctr.to_bytes(4, "big")).digest()
         out += [int.from_bytes(d[i:i + 16], "big") | 1 for i in range(0, 64, 16)]
         ctr += 1
     return out[:count]
@@ -131,20 +131,27 @@ def eval_commit(V, j):
 
 
 # ---------------------------------------------------------------- encryption
-def encrypt(ek, payload: bytes, rng):
+def msg_context(kind: str, label, rnd: str, sender, recipient) -> bytes:
+    """Context of a private message: committee/epoch label, round, sender and
+    recipient. It enters the key derivation and the MAC, so a ciphertext copied
+    into another sender's post, round or epoch fails to decrypt."""
+    return f"{kind}|{label}|{rnd}|{sender}|{recipient}".encode()
+
+
+def encrypt(ek, payload: bytes, rng, ctx: bytes):
     r = rand_scalar(rng)
     R = gexp(r)
-    k = hashlib.sha512((ek ** r).to_bytes() + R.to_bytes()).digest()
+    k = hashlib.sha512(b"RTC-enc|" + (ek ** r).to_bytes() + R.to_bytes() + ctx).digest()
     ks = hashlib.shake_256(k[:32]).digest(len(payload))
     ct = (int.from_bytes(payload, "big") ^ int.from_bytes(ks, "big")).to_bytes(len(payload), "big")
-    tag = hmac.new(k[32:], R.to_bytes() + ct, "sha256").digest()
+    tag = hmac.new(k[32:], ctx + R.to_bytes() + ct, "sha256").digest()
     return (R, ct, tag)
 
 
-def decrypt(dk, c):
+def decrypt(dk, c, ctx: bytes):
     R, ct, tag = c
-    k = hashlib.sha512((R ** dk).to_bytes() + R.to_bytes()).digest()
-    if not hmac.compare_digest(tag, hmac.new(k[32:], R.to_bytes() + ct, "sha256").digest()):
+    k = hashlib.sha512(b"RTC-enc|" + (R ** dk).to_bytes() + R.to_bytes() + ctx).digest()
+    if not hmac.compare_digest(tag, hmac.new(k[32:], ctx + R.to_bytes() + ct, "sha256").digest()):
         raise ValueError("bad ciphertext")
     ks = hashlib.shake_256(k[:32]).digest(len(ct))
     return (int.from_bytes(ct, "big") ^ int.from_bytes(ks, "big")).to_bytes(len(ct), "big")
@@ -290,7 +297,7 @@ class RefreshRun:
                 for idx in mem.cheat.get((rnd, j), ()):          # fault injection: wrong shares
                     vals[2 * idx] = (vals[2 * idx] + 1) % P
                 vals = HOOKS.get("dealvals", lambda s, rnd, d, j, vals, C: vals)(self, rnd, d, j, vals, C)
-                cts[j] = encrypt(rec.ek, pack(vals), rng)
+                cts[j] = encrypt(rec.ek, pack(vals), rng, msg_context("deal", com_from.label, rnd, d, j))
                 cts[j] = HOOKS.get("ct", lambda s, rnd, d, j, c: c)(self, rnd, d, j, cts[j])
                 if ("garble", rnd, j) in mem.cheat:                 # fault injection: undecryptable
                     R_, ct_, tag_ = cts[j]
@@ -306,6 +313,10 @@ class RefreshRun:
         dl.force, dl.rnd, dl.label = force_c0, rnd, com_from.label
         dl.checked = None
         dl.secret = (A, B)      # kept by the dealer only (to answer complaints)
+        dl = HOOKS.get("dealing", lambda s, dl: dl)(self, dl)      # attack tests only
+        # attribution by the bulletin board (committee, round, author), not taken
+        # from the dealer's post; the message context and the batching seed use it
+        dl.board = (com_from.label, rnd, d)
         return dl
 
     def aggregate(self, com_to, dl):
@@ -320,7 +331,7 @@ class RefreshRun:
         bad = []
         with self.meter.own(com_to.label, j):
             try:
-                vals = unpack(decrypt(mem.dk, dl.cts[j]))
+                vals = unpack(decrypt(mem.dk, dl.cts[j], msg_context("deal", *dl.board, j)))
                 if len(vals) != 2 * len(dl.C):
                     raise ValueError("wrong length")
                 if not all(is_scalar(v) for v in vals):
@@ -381,7 +392,7 @@ class RefreshRun:
                         dl.C[idx][0] = dl.force(nm)
             if not all(is_elem(c) for Ci in dl.C for c in Ci):
                 return False
-            seed = digest_elems(f"{dl.rnd}|{dl.label}|{dl.dealer}",
+            seed = digest_elems("{1}|{0}|{2}".format(*dl.board),
                                 [c for Ci, cst in zip(dl.C, dl.const_expected) for c in (Ci[1:] if cst else Ci)])
             seed = hashlib.sha256(seed + b"".join(dl.cts[j][2] for j in sorted(dl.cts))).digest()
             dl.coef = coeffs_from(seed, len(dl.C))
@@ -584,7 +595,7 @@ class RefreshRun:
             Bcom = {(i, q): eval_commit(com.V[("be", q)], i) for i in com.m for q in range(M)}
         # P2: member i deals a sharing of alpha(i)beta(i) with a proof of correct multiplication
         def mp_challenge(Ai, Bi, C0, T1, T2):
-            return int.from_bytes(hashlib.sha256(digest_elems("mulproof", [Ai, Bi, C0, T1, T2])).digest(), "big") % P
+            return int.from_bytes(hashlib.sha256(digest_elems(f"mulproof|{com.label}", [Ai, Bi, C0, T1, T2])).digest(), "big") % P
         p2 = {}
         failed = []
         for i, mem in com.m.items():
@@ -808,13 +819,13 @@ class RefreshRun:
         e = self.epoch
         old = self.com
         new = Committee(e + 1, n, self.rng)
-        for i in new.m:     # each new member certifies its per-epoch encryption key on BB
+        for i in new.m:     # each new member certifies its per-refresh encryption key on BB
             mt.post(new.label, i, EB, "ek")
         for j in self.faults.get("silent", {}).get(e, {}):
             old.m[j].silent |= self.faults["silent"][e][j]
         for (d, key, val) in self.faults.get("cheat", {}).get(e, []):
             old.m[d].cheat[key] = val
-        for j, mem in old.m.items():    # fresh per-epoch key pair for this refresh (certified on BB)
+        for j, mem in old.m.items():    # fresh per-refresh key pair (certified on BB)
             with mt.own(old.label, j):
                 mem.dk = rand_scalar(mem.rng)
                 mem.ek = gexp(mem.dk)
@@ -953,7 +964,7 @@ class RefreshRun:
                     sh = mem.sh[("ao", i)]
                     if ("po", i) in mem.cheat:                 # fault injection
                         sh = ((sh[0] + 1) % P, sh[1])
-                    cts[i] = encrypt(new.m[i].ek, pack(sh), mem.rng)
+                    cts[i] = encrypt(new.m[i].ek, pack(sh), mem.rng, msg_context("open", old.label, "PO", j, i))
                     if ("po-drop", i) in mem.cheat:              # fault injection: message left out
                         del cts[i]
                     elif ("po-shape", i) in mem.cheat:           # fault injection: 2-field ciphertext
@@ -970,7 +981,7 @@ class RefreshRun:
                     if not isinstance(po, dict) or i not in po:
                         continue                # no message from j: j is silent towards i
                     try:
-                        v = unpack(decrypt(nm.dk, po[i]))
+                        v = unpack(decrypt(nm.dk, po[i], msg_context("open", old.label, "PO", j, i)))
                         if len(v) != 2 or not all(is_scalar(x) for x in v):
                             raise ValueError("malformed")
                         pts[j] = tuple(v)

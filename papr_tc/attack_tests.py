@@ -244,6 +244,26 @@ def _short_open(self, com, names, rnd, posts):
         posts[9] = posts[9][:-1]
 
 
+def _copy_dealing(relabel=False):
+    """Dealer 2 reposts dealer 1's P1 commitments and ciphertexts word for word
+    (round 1 review). The ciphertexts are bound to sender, round and recipient,
+    so they do not decrypt in dealer 2's post; the honest receivers complain and
+    dealer 2 cannot publish shares that match the copied commitments."""
+    store = {}
+
+    def h(self, dl):
+        if dl.rnd == "P1" and dl.dealer == 1 and "src" not in store:
+            store["src"] = dl
+        elif dl.rnd == "P1" and dl.dealer == 2 and "src" in store:
+            src = store["src"]
+            dl.C = [list(Ci) for Ci in src.C]
+            dl.cts = dict(src.cts)
+            if relabel:                 # the copy also claims to come from dealer 1
+                dl.dealer, dl.rnd, dl.label = src.dealer, src.rnd, src.label
+        return dl
+    return h
+
+
 TESTS = [
     # (name, hooks, faults, expected blamed members)
     ("baseline", {}, None, set()),
@@ -302,6 +322,8 @@ TESTS = [
     ("dealer relabels its key sharing (dealer 2)", {"specs": _dealer_specs("ON", "relabel")}, None, set()),
     ("malformed complaint: not a list (member 7)", {"falsecompl": _complaint_not_list}, None, {7}),
     ("malformed complaint: repeated index (member 7)", {"falsecompl": _complaint_repeated}, None, {7}),
+    ("copied P1 dealing of an honest dealer (dealer 2 copies dealer 1)", {"dealing": _copy_dealing()}, None, {2}),
+    ("copied P1 dealing that also claims dealer 1 as its sender (dealer 2)", {"dealing": _copy_dealing(True)}, None, {2}),
 ]
 
 
