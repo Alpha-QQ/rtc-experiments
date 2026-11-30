@@ -1,0 +1,408 @@
+{
+  "profile": "paper",
+  "config": {
+    "seed": 2026,
+    "machine_label": "an Intel Core i7-12700H",
+    "population_N": 100000,
+    "rhos": [
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.35,
+      0.4
+    ],
+    "main_n": 100,
+    "main_k_R2": 40,
+    "main_t_z": 50,
+    "target_log2": -40,
+    "off_frac": 0.05,
+    "min_committee_rhos": [
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3
+    ],
+    "functional": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "epochs": 3,
+      "trace_runs": 20,
+      "trace_runs_half": 10,
+      "trace_eps": [
+        1.0,
+        0.5
+      ],
+      "trace_cap": 600
+    },
+    "protocol_timing_reps": 10,
+    "cost_points": [
+      [
+        25,
+        10,
+        13
+      ],
+      [
+        50,
+        20,
+        25
+      ],
+      [
+        100,
+        40,
+        50
+      ],
+      [
+        200,
+        80,
+        100
+      ],
+      [
+        400,
+        160,
+        200
+      ]
+    ],
+    "epochs": 4,
+    "trace_eps": 0.5,
+    "trace_delta_log2": -40,
+    "bench_reps": 400,
+    "bench_msm_size": 400,
+    "escrow_timing_letters": 400,
+    "escrow_timing_reps": 5,
+    "refresh_E": 4,
+    "refresh_points": [
+      [
+        25,
+        10,
+        13
+      ],
+      [
+        50,
+        20,
+        25
+      ],
+      [
+        100,
+        40,
+        50
+      ]
+    ],
+    "refresh_rollover": {
+      "n": 25,
+      "k": 10,
+      "t_z": 13,
+      "E": 4,
+      "refreshes": 5
+    },
+    "refresh_faults": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "E": 2
+    }
+  },
+  "kind": "bounds-only",
+  "E1_bounds": [
+    {
+      "rho": 0.05,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -127.96726410444612,
+        "liveness_fail": -103.06835232711438
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -103.06835232711438,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -107.07444997993247,
+        "frame_risk": -103.06835232711438,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -83.91089024806521,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -107.07444997993247,
+        "frame_risk": -103.06835232711438,
+        "traceable_window": -83.91089271526424
+      }
+    },
+    {
+      "rho": 0.1,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -80.51997116548466,
+        "liveness_fail": -62.10548622754855
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -62.10548622754855,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -65.03173431204908,
+        "frame_risk": -62.10548622754855,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -48.34094113457809,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -65.03173431204908,
+        "frame_risk": -62.10548622754855,
+        "traceable_window": -48.341044803645794
+      }
+    },
+    {
+      "rho": 0.15,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -54.565788022762064,
+        "liveness_fail": -40.137646579143464
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -40.137646579143464,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -42.40037498706655,
+        "frame_risk": -40.137646579143464,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -29.6838421504869,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -42.40037498706655,
+        "frame_risk": -40.137646579143464,
+        "traceable_window": -29.684871163127493
+      }
+    },
+    {
+      "rho": 0.2,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -37.53288843617097,
+        "liveness_fail": -26.084490127582956
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -26.084490127582956,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -27.851776741285317,
+        "frame_risk": -26.084490127582956,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -18.098003346218523,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -27.851776741285317,
+        "frame_risk": -26.084490127582956,
+        "traceable_window": -18.103703152316573
+      }
+    },
+    {
+      "rho": 0.25,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -25.509476396612257,
+        "liveness_fail": -16.497761180745666
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -16.497761180745666,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -17.860733708448787,
+        "frame_risk": -16.497761180745666,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -10.516954787100461,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -17.860733708448787,
+        "frame_risk": -16.497761180745666,
+        "traceable_window": -10.539981592240533
+      }
+    },
+    {
+      "rho": 0.3,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -16.77119134186956,
+        "liveness_fail": -9.854925733718217
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -9.854925733718217,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -10.871620908175734,
+        "frame_risk": -9.854925733718217,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -5.577873763449161,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -10.871620908175734,
+        "frame_risk": -9.854925733718217,
+        "traceable_window": -5.654275361266194
+      }
+    },
+    {
+      "rho": 0.35,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -10.412653705171191,
+        "liveness_fail": -5.348431076955099
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -5.348431076955099,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -6.061702249292905,
+        "frame_risk": -5.348431076955099,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -2.537029381150237,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -6.061702249292905,
+        "frame_risk": -5.348431076955099,
+        "traceable_window": -2.758748442414009
+      }
+    },
+    {
+      "rho": 0.4,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -5.902548235697705,
+        "liveness_fail": -2.483716644436022
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -2.483716644436022,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -2.9326689489307176,
+        "frame_risk": -2.483716644436022,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -0.8944585779545661,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -2.9326689489307176,
+        "frame_risk": -2.483716644436022,
+        "traceable_window": -1.4772780824967637
+      }
+    }
+  ],
+  "E1_min_committee": [
+    {
+      "rho": 0.1,
+      "ours_n": 57,
+      "papr_n": 64
+    },
+    {
+      "rho": 0.15,
+      "ours_n": 93,
+      "papr_n": 96
+    },
+    {
+      "rho": 0.2,
+      "ours_n": 153,
+      "papr_n": 154
+    },
+    {
+      "rho": 0.25,
+      "ours_n": 257,
+      "papr_n": 266
+    },
+    {
+      "rho": 0.3,
+      "ours_n": 491,
+      "papr_n": 494
+    }
+  ],
+  "paper_numbers_E1": {
+    "rho0.05": {
+      "PAPR_privacy_log2": -128.0,
+      "PAPR_liveness_log2": -103.1,
+      "R1_privRcorrupt_log2": -103.1,
+      "R2_privRcorrupt_log2": -83.9,
+      "ours_liveness_log2": -107.1,
+      "ours_frame_log2": -103.1
+    },
+    "rho0.10": {
+      "PAPR_privacy_log2": -80.5,
+      "PAPR_liveness_log2": -62.1,
+      "R1_privRcorrupt_log2": -62.1,
+      "R2_privRcorrupt_log2": -48.3,
+      "ours_liveness_log2": -65.0,
+      "ours_frame_log2": -62.1
+    },
+    "rho0.15": {
+      "PAPR_privacy_log2": -54.6,
+      "PAPR_liveness_log2": -40.1,
+      "R1_privRcorrupt_log2": -40.1,
+      "R2_privRcorrupt_log2": -29.7,
+      "ours_liveness_log2": -42.4,
+      "ours_frame_log2": -40.1
+    },
+    "rho0.20": {
+      "PAPR_privacy_log2": -37.5,
+      "PAPR_liveness_log2": -26.1,
+      "R1_privRcorrupt_log2": -26.1,
+      "R2_privRcorrupt_log2": -18.1,
+      "ours_liveness_log2": -27.9,
+      "ours_frame_log2": -26.1
+    },
+    "rho0.25": {
+      "PAPR_privacy_log2": -25.5,
+      "PAPR_liveness_log2": -16.5,
+      "R1_privRcorrupt_log2": -16.5,
+      "R2_privRcorrupt_log2": -10.5,
+      "ours_liveness_log2": -17.9,
+      "ours_frame_log2": -16.5
+    },
+    "rho0.30": {
+      "PAPR_privacy_log2": -16.8,
+      "PAPR_liveness_log2": -9.9,
+      "R1_privRcorrupt_log2": -9.9,
+      "R2_privRcorrupt_log2": -5.6,
+      "ours_liveness_log2": -10.9,
+      "ours_frame_log2": -9.9
+    },
+    "rho0.35": {
+      "PAPR_privacy_log2": -10.4,
+      "PAPR_liveness_log2": -5.3,
+      "R1_privRcorrupt_log2": -5.3,
+      "R2_privRcorrupt_log2": -2.5,
+      "ours_liveness_log2": -6.1,
+      "ours_frame_log2": -5.3
+    },
+    "rho0.40": {
+      "PAPR_privacy_log2": -5.9,
+      "PAPR_liveness_log2": -2.5,
+      "R1_privRcorrupt_log2": -2.5,
+      "R2_privRcorrupt_log2": -0.9,
+      "ours_liveness_log2": -2.9,
+      "ours_frame_log2": -2.5
+    },
+    "min_committee": [
+      {
+        "rho": 0.1,
+        "ours_n": 57,
+        "papr_n": 64
+      },
+      {
+        "rho": 0.15,
+        "ours_n": 93,
+        "papr_n": 96
+      },
+      {
+        "rho": 0.2,
+        "ours_n": 153,
+        "papr_n": 154
+      },
+      {
+        "rho": 0.25,
+        "ours_n": 257,
+        "papr_n": 266
+      },
+      {
+        "rho": 0.3,
+        "ours_n": 491,
+        "papr_n": 494
+      }
+    ]
+  }
+}

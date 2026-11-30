@@ -14,22 +14,26 @@ from .group import inv, IDENTITY, multiexp, rand_scalar, G
 P = rr.P
 
 
-def _mp_forgery(self, com, p2, Acom, Bcom, mp_challenge, M):
-    """Member 1 alters its proof so that it passes the batch check for the
-    coefficients it can predict before the round ends (E3-A1)."""
+def _mp_forgery(self, com, p2, Acom, Bcom, lab, M):
+    """Member 1 alters the first repetition of its proof so that it passes the batch
+    check for the coefficients it can predict before the round ends (E3-A1); the
+    altered responses also break that repetition's Fischlin hash."""
     i, q = 1, 0
     h = hashlib.sha256(b"mp-batch")
     for ii in sorted(p2):
-        for (C0, T1, T2, z1, z2, z3) in p2[ii][1]:
-            h.update(C0.to_bytes() + T1.to_bytes() + T2.to_bytes() + rr.pack((z1, z2, z3)))
-    cf = rr.coeffs_from(h.digest(), 2 * M * len(p2))
+        for (C0, Ts, cs, zs) in p2[ii][1]:
+            h.update(C0.to_bytes() + b"".join(T1.to_bytes() + T2.to_bytes() for T1, T2 in Ts)
+                     + b"".join(c.to_bytes(2, "big") for c in cs) + b"".join(rr.pack(z) for z in zs))
+    cf = rr.coeffs_from(h.digest(), 2 * rr.R_F * M * len(p2))
     r1, r2 = cf[0], cf[1]
     al, alb = com.m[i].sh[("al", q)]
-    C0, T1, T2, z1, z2, z3 = p2[i][1][q]
-    ch = mp_challenge(Acom[(i, q)], Bcom[(i, q)], C0, T1, T2)
-    D = r2 * ch * inv((r1 + r2 * al) % P) % P
+    C0, Ts, cs, zs = p2[i][1][q]
+    c = cs[0]
+    z1, z2, z3 = zs[0]
+    D = r2 * c * inv((r1 + r2 * al) % P) % P
     e = (-r2 * alb * D * inv(r1)) % P
-    p2[i][1][q] = (C0, T1, T2, (z1 + D) % P, (z2 + e) % P, z3)
+    zs = [((z1 + D) % P, (z2 + e) % P, z3)] + list(zs[1:])
+    p2[i][1][q] = (C0, Ts, cs, zs)
 
 
 def _cancel_open(rnd_target, who):
@@ -100,7 +104,7 @@ def _tr_wrong(self, d, sp):
     return sp
 
 
-def _proof_for_other_commitment(self, com, p2, Acom, Bcom, mp_challenge, M):
+def _proof_for_other_commitment(self, com, p2, Acom, Bcom, lab, M):
     """Member 1 deals a wrong product but posts an honest proof for a fresh
     commitment to the true product."""
     i, q = 1, 0
@@ -109,12 +113,7 @@ def _proof_for_other_commitment(self, com, p2, Acom, Bcom, mp_challenge, M):
     tau = rand_scalar(random.Random(99))
     C0 = rr.ped(al * be % P, tau)
     w = (tau - be * alb) % P
-    k1, k2, k3 = 11, 22, 33
-    Ai = Acom[(i, q)]
-    T1 = rr.ped(k1, k2)
-    T2 = (Ai ** k1) * rr.fixed()[1].exp(k3)
-    ch = mp_challenge(Ai, Bcom[(i, q)], C0, T1, T2)
-    p2[i][1][q] = (C0, T1, T2, (k1 + ch * be) % P, (k2 + ch * beb) % P, (k3 + ch * w) % P)
+    p2[i][1][q] = rr.mp_prove(lab, Acom[(i, q)], Bcom[(i, q)], C0, be, beb, w, random.Random(98))
 
 
 def _po_predict(self, i, pts, Vi):
@@ -143,7 +142,7 @@ def _shift_unposted_const(which):
     return h
 
 
-def _short_proofs(self, com, p2, Acom, Bcom, mp_challenge, M):
+def _short_proofs(self, com, p2, Acom, Bcom, lab, M):
     p2[1] = (p2[1][0], p2[1][1][:-1])
 
 
@@ -172,9 +171,10 @@ def _bad_ct_shape(self, rnd, d, j, c):
     return c[:2] if (rnd == "ON" and d == 2 and j == 3) else c
 
 
-def _bad_proof_entry(self, com, p2, Acom, Bcom, mp_challenge, M):
+def _bad_proof_entry(self, com, p2, Acom, Bcom, lab, M):
     pr = list(p2[1][1])
-    pr[0] = pr[0][:5]
+    C0, Ts, cs, zs = pr[0]
+    pr[0] = (C0, Ts, cs, [z[:2] for z in zs])      # responses with two fields
     p2[1] = (p2[1][0], pr)
 
 
@@ -299,7 +299,7 @@ TESTS = [
     ("malformed post: one sharing missing in the online round (dealer 2)", {"dealvals": _drop_vector("ON")}, None, {2}),
     ("malformed post: one commitment vector missing in P2 (member 2)", {"dealvals": _drop_vector("P2")}, None, {2}),
     ("malformed post: ciphertext with two fields (dealer 2)", {"ct": _bad_ct_shape}, None, {2}),
-    ("malformed post: multiplication proof with five fields (member 1)", {"mp": _bad_proof_entry}, None, {1}),
+    ("malformed post: multiplication proof with two-field responses (member 1)", {"mp": _bad_proof_entry}, None, {1}),
     ("malformed post: opened entry of the wrong shape (member 9)", {"open": _bad_open_entry("shape")}, None, {9}),
     ("malformed post: opened value of the wrong type (member 9)", {"open": _bad_open_entry("type")}, None, {9}),
     ("malformed post: opened value out of range (member 9)", {"open": _bad_open_entry("range")}, None, {9}),
@@ -342,5 +342,46 @@ def run_attack_tests(seed=7):
             out.append({"test": name, "passed": False, "error": f"{type(ex).__name__}: {ex}"})
         finally:
             rr.HOOKS.clear()
+    stop = run_stop_test(seed)
+    delay = run_delayed_handover_test(seed)
     return {"tests": out, "attack_count": len(out) - 1,      # without the baseline
-            "all_passed": all(t["passed"] for t in out)}
+            "all_passed": all(t["passed"] for t in out) and stop["passed"] and delay["passed"],
+            "stop_rule_test": stop, "delayed_handover_test": delay}
+
+
+def run_delayed_handover_test(seed=7):
+    """Five of the nine new members (2-6) do not confirm: the handover waits, the old
+    committee keeps its keys, and when they confirm later the handover happens with
+    no new protocol message and correct states."""
+    name = "missing confirmations (new members 2-6): handover postponed, no rerun"
+    rr.HOOKS.clear()
+    try:
+        run = rr.RefreshRun(9, 3, 5, 2, random.Random(seed), faults={"noconfirm": {1: {2, 3, 4, 5, 6}}})
+        run.bootstrap()
+        old_keys = {i: m.key[0] for i, m in run.com.m.items()}
+        run.meter = rr.Meter()
+        run.refresh()
+        waiting = run.pending is not None and run.epoch == 1 and all(m.key is not None for m in run.com.m.values())
+        before = dict(run.meter.kind)
+        done = run.confirm([2, 3, 4, 5, 6])
+        after = dict(run.meter.kind)
+        only_confirm = all(after[k] == before.get(k) for k in after if k != "confirm")
+        chk = run.check_epoch(old_keys)
+        ok = waiting and done and only_confirm and run.epoch == 2 and all(chk.values())
+        return {"test": name, "passed": ok, "waiting": waiting, "handover": done,
+                "no_new_messages": only_confirm, "checks": chk}
+    except Exception as ex:
+        return {"test": name, "passed": False, "error": f"{type(ex).__name__}: {ex}"}
+
+
+def run_stop_test(seed=7):
+    """t_Z = 5 of n = 9 members silent in P2: the run must stop before the online phase."""
+    rr.HOOKS.clear()
+    try:
+        rr.run_refresh_experiment(9, 3, 5, 2, random.Random(seed), refreshes=1,
+                                  faults={"silent": {1: {j: {"P2"} for j in (2, 3, 4, 5, 6)}}})
+        return {"test": "t_Z members silent in P2 (2-6): run stops", "passed": False, "error": "run did not stop"}
+    except rr.RefreshStopped as ex:
+        return {"test": "t_Z members silent in P2 (2-6): run stops", "passed": True, "stopped": str(ex)}
+    except Exception as ex:
+        return {"test": "t_Z members silent in P2 (2-6): run stops", "passed": False, "error": f"{type(ex).__name__}: {ex}"}

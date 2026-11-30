@@ -1,6 +1,10 @@
 """Copy the numbers of results.json into the paper's main.tex.
 
 Usage (after `python main.py`):   python fill_paper.py results.json path\\to\\main.tex
+Optional: --bounds results-bounds.json takes the machine-independent sampling
+bounds (E1) from `python main.py --bounds-only` instead of results.json.
+Optional: --costs results-costs.json takes the unit costs (E4) and the cost
+model (E3) from `python main.py --costs-only` instead of results.json.
 
 Only the regions between the %%...-BEGIN / %%...-END markers are rewritten, so
 the script can be run again after every new experiment run.
@@ -69,7 +73,8 @@ def build(res, machine):
         "fastFirstH": f"{main['trace_fast_first_h']:.1f}",
         "fastFirstCalls": f"{main['trace_fast_first_calls']:,}".replace(",", "{,}"),
         "preprocMB": f"{c100['refresh_preproc_bytes_per_member'] / 2**20:.1f}",
-        "proofMB": f"{main['refresh_proof_MB']:.2f}",
+        # from the unrounded byte count (the rounded paper number would round twice)
+        "proofMB": f"{next(c for c in res['E3_costs'] if c['n'] == 100)['refresh_mult_proof_bytes_per_member'] / 2**20:.2f}",
         "ctCompKB": f"{main['ct_components_KB']:.1f}",
         "ctProofKB": f"{main['ct_proof_KB']:.1f}",
         "escrowCompMs": f"{c100['escrow_s'] * 1e3:.0f}",
@@ -156,8 +161,17 @@ def build(res, machine):
     return out
 
 
-def main(res_path, tex_path, machine=None):
+def main(res_path, tex_path, machine=None, bounds_path=None, costs_path=None):
     res = json.load(open(res_path, encoding="utf-8"))
+    if bounds_path:
+        b = json.load(open(bounds_path, encoding="utf-8"))
+        res["E1_bounds"], res["E1_min_committee"] = b["E1_bounds"], b["E1_min_committee"]
+        res["paper_numbers"].update(b["paper_numbers_E1"])
+    if costs_path:
+        c = json.load(open(costs_path, encoding="utf-8"))
+        for key in ("E4_unit_costs", "E4_escrow_at_size", "E3_costs"):
+            res[key] = c[key]
+        res["paper_numbers"].update(c["paper_numbers_costs"])
     if res.get("profile") != "paper":
         sys.exit(f"{res_path} comes from the '{res.get('profile')}' profile; the paper needs a results.json "
                  "from the full run (python main.py, profile 'paper').")
@@ -174,6 +188,17 @@ def main(res_path, tex_path, machine=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
+    argv = sys.argv[1:]
+    bounds = None
+    if "--bounds" in argv:
+        i = argv.index("--bounds")
+        bounds = argv[i + 1]
+        del argv[i:i + 2]
+    costs = None
+    if "--costs" in argv:
+        i = argv.index("--costs")
+        costs = argv[i + 1]
+        del argv[i:i + 2]
+    if len(argv) < 2:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+    main(argv[0], argv[1], argv[2] if len(argv) > 2 else None, bounds, costs)

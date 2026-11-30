@@ -4,7 +4,55 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
-## Version 2026-11-20b (use this version; do not reuse an older folder)
+## Version 2026-11-30b (unit-cost fix)
+
+- The hash and scalar-multiplication unit costs are now timed in batches of
+  1000 calls and the median is taken. Timing each sub-microsecond call alone
+  let one OS interruption dominate the mean (the 2026-11-30 laptop run gave
+  7.3 us per SHA-256 hash, against 0.64 us on 2026-11-20).
+- `python main.py --costs-only` re-measures only the unit costs (E4) and
+  recomputes the cost model (E3) into `results-costs.json` (about a minute);
+  `fill_paper.py ... --costs results-costs.json` takes E3/E4 from that file.
+- The refresh code (E5) is unchanged from 2026-11-30, so its laptop results
+  (`results-laptop-2026-11-30.json`) remain valid.
+
+## Version 2026-11-30
+
+New compared with 2026-11-27 (the distributed refresh changed, so E5 must be rerun):
+- The multiplication proofs of P2 use Fischlin's transform (r_F = 16
+  repetitions, b = 8, challenges of t_F = 16 bits). Per repetition the proof
+  posts T1, T2, a 2-byte challenge and z1, z2, z3; the prover restarts if a
+  search finds no zero hash. Verifiers check every hash first and then run one
+  batched check, with a per-proof fallback. Refresh traffic and CPU grow
+  accordingly (about +0.83 MB per member for n = 100, MB = 2^20 bytes; the
+  model gives 0.89 MB of multiplication proofs and 14.9 MB in total).
+- Confirmations: after step 5 every member of C_{e+1} posts a confirmation
+  once its key matches A_{e+1,i}; erasure and the switch to the new epoch
+  happen only after t_z confirmations. With missing confirmations nothing is
+  run again and C_e keeps serving.
+- Stop rule: a refresh stops when P2 ends if |R_e| >= t_z.
+- E5 also reports `stop_rule_test` and `delayed_handover_test`; the attack
+  count stays 49.
+- costs.py uses the Fischlin proof size and prover/verifier cost.
+- Table 2 (sampling bounds) comes from `results-bounds.json`
+  (`python main.py --bounds-only`); all other numbers come from `results.json`.
+
+## Version 2026-11-27
+
+New compared with 2026-11-20b (timing experiments unchanged, no rerun needed):
+- E1 sampling bounds allow `off_frac` = 0.05 of the committee (n_off =
+  floor(n/20), five for n = 100) honest members that are offline or silent in
+  preprocessing. They count in the exposure (R1 privacy and framing need fewer
+  than t_z - n_off corrupt members) and do not help liveness; PAPR's liveness
+  uses the same n_off. Set `off_frac` to 0.0 for the previous figures.
+- `python main.py --bounds-only` recomputes only these machine-independent
+  bounds (a few seconds) into `results-bounds.json`;
+  `python fill_paper.py results.json main.tex --bounds results-bounds.json`
+  takes Table 2 from that file and everything else from `results.json`.
+- fill_paper.py computes the multiplication-proof traffic from the unrounded
+  byte count (0.05 MB for n = 100).
+
+## Version 2026-11-20b
 
 New compared with 2026-11-19 (experiment code unchanged, only the start-up):
 - If `python` is not Python 3.11-3.14 (for example Python 3.9), `main.py`
@@ -69,12 +117,17 @@ New in 2026-11-18e compared with 2026-11-12c:
 - The prototype's decoders copy their keys when they are built; the tracing
   campaign adds 10 runs with eps0 = eps/2.
 
-Time and memory of the paper profile on the Intel Core i7-12700H laptop: about
-51 minutes (the refresh at n = 100 alone takes about 19 minutes) and up to about
-5 GB of RAM. Close other programs.
+Time and memory of the paper profile on the Intel Core i7-12700H laptop: the
+2026-11-20b version took about 51 minutes; the Fischlin proofs add roughly 30 to
+60 minutes, mostly in the refresh at n = 100, so expect 1.5 to 2 hours and up
+to about 5 GB of RAM. Close other programs.
 
-The numbers in the paper come from `results-laptop-2026-11-20.json` (the run of
-this version on that laptop); a new run writes `results.json`.
+The paper's numbers come from three files: `results-laptop-2026-11-30.json`
+(full laptop run of version 2026-11-30), `results-costs-laptop-2026-11-30.json`
+(unit costs and cost model, `--costs-only` of version 2026-11-30b) and
+`results-bounds.json` (sampling bounds). `results-laptop-2026-11-20.json` is
+the run of version 2026-11-20b, kept for reference. A new run writes
+`results.json`.
 
 ## Windows (PowerShell), step by step
 

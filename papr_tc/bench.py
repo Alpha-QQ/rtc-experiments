@@ -16,6 +16,19 @@ def _time(fn, reps):
     return statistics.mean(xs), (statistics.stdev(xs) if len(xs) > 1 else 0.0)
 
 
+def _time_batched(fn, reps, inner=1000):
+    """Per-call time of a sub-microsecond operation: each sample times `inner`
+    calls, and the median over samples is robust to a single OS interruption,
+    which would dominate the mean of individually timed calls."""
+    xs = []
+    for _ in range(max(5, reps // 20)):
+        t = time.perf_counter()
+        for _ in range(inner):
+            fn()
+        xs.append((time.perf_counter() - t) / inner)
+    return statistics.median(xs), (statistics.stdev(xs) if len(xs) > 1 else 0.0)
+
+
 def unit_costs(reps: int, msm_size: int, seed: int = 7):
     rng = random.Random(seed)
     base = [G ** rand_scalar(rng) for _ in range(msm_size)]
@@ -24,10 +37,10 @@ def unit_costs(reps: int, msm_size: int, seed: int = 7):
     t_exp, sd_exp = _time(lambda: base[0] ** e, reps)
     t_msm, sd_msm = _time(lambda: multiexp(base, exps), max(3, reps // 20))
     a, b = rand_scalar(rng), rand_scalar(rng)
-    t_mul, sd_mul = _time(lambda: (a * b) % grp.ORDER, reps)
+    t_mul, sd_mul = _time_batched(lambda: (a * b) % grp.ORDER, reps)
     import hashlib
     msg = bytes(200)
-    t_hash, _ = _time(lambda: hashlib.sha256(msg).digest(), reps)
+    t_hash, sd_hash = _time_batched(lambda: hashlib.sha256(msg).digest(), reps)
     t_pair = sd_pair = None
     try:  # pairing cost for the Pointcheval-Sanders proof (BLS12-381 backend only)
         from py_arkworks_bls12381 import G1Point, G2Point, GT, Scalar
@@ -36,7 +49,7 @@ def unit_costs(reps: int, msm_size: int, seed: int = 7):
     except Exception:
         pass
     return {
-        "hash": t_hash, "pairing": t_pair, "pairing_std": sd_pair,
+        "hash": t_hash, "hash_std": sd_hash, "pairing": t_pair, "pairing_std": sd_pair,
         "backend": grp.BACKEND,
         "element_bytes": grp.ELEMENT_BYTES,
         "scalar_bytes": grp.SCALAR_BYTES,

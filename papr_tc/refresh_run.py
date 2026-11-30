@@ -51,6 +51,10 @@ EB, SB, TAGB = ELEMENT_BYTES, SCALAR_BYTES, 32
 
 
 # ---------------------------------------------------------------- group helpers
+
+class RefreshStopped(Exception):
+    """A run stopped because |R_e| >= t_Z; it is not complete and its triples are discarded."""
+
 class FixedBase:
     """Comb table for exponentiations of a fixed base (8-bit windows)."""
 
@@ -115,6 +119,75 @@ def digest_elems(tag: str, elems) -> bytes:
     for e in elems:
         h.update(e.to_bytes())
     return h.digest()
+
+
+# ---------------------------------------------------------------- Fischlin multiplication proofs (P2)
+# Statement: A = g^al h^alb, B = g^be h^beb, C0 = A^be h^w (= g^{al be} h^tau, w = tau - be*alb).
+# Sigma protocol: T1 = g^k1 h^k2, T2 = A^k1 h^k3; z = (k1 + c be, k2 + c beb, k3 + c w).
+# Fischlin's transform with R_F repetitions: for repetition j the prover searches for a
+# T_F-bit challenge c whose B_F-bit hash of (statement, all first messages, j, c, z) is zero.
+R_F, B_F, T_F = 16, 8, 16
+
+
+def _mp_prefix(label, A, B, C0, Ts):
+    h = hashlib.sha256(f"mulproof-F|{label}".encode())
+    for e in (A, B, C0):
+        h.update(e.to_bytes())
+    for (T1, T2) in Ts:
+        h.update(T1.to_bytes() + T2.to_bytes())
+    return h
+
+
+def _mp_hash(prefix, j, c, z):
+    h = prefix.copy()
+    h.update(j.to_bytes(1, "big") + c.to_bytes(2, "big") + pack(z))
+    return int.from_bytes(h.digest()[:2], "big") >> (16 - B_F)      # B_F-bit hash
+
+
+def mp_prove(label, A, B, C0, be, beb, w, rng):
+    """Fischlin proof (C0, [(T1, T2)], [c], [(z1, z2, z3)]) of correct multiplication.
+    If some repetition finds no challenge with a zero hash (probability about
+    R_F e^-256), the prover starts again with fresh first messages."""
+    while True:
+        ks = [(rand_scalar(rng), rand_scalar(rng), rand_scalar(rng)) for _ in range(R_F)]
+        Ts = [(ped(k1, k2), (A ** k1) * fixed()[1].exp(k3)) for (k1, k2, k3) in ks]
+        pre = _mp_prefix(label, A, B, C0, Ts)
+        cs, zs = [], []
+        for j, (k1, k2, k3) in enumerate(ks):
+            for c in range(1 << T_F):
+                z = ((k1 + c * be) % P, (k2 + c * beb) % P, (k3 + c * w) % P)
+                if _mp_hash(pre, j, c, z) == 0:
+                    cs.append(c)
+                    zs.append(z)
+                    break
+            else:
+                break
+        if len(cs) == R_F:
+            return (C0, Ts, cs, zs)
+
+
+def mp_shape_ok(pr):
+    return (isinstance(pr, tuple) and len(pr) == 4 and is_elem(pr[0])
+            and isinstance(pr[1], list) and len(pr[1]) == R_F
+            and all(isinstance(T, tuple) and len(T) == 2 and all(is_elem(x) for x in T) for T in pr[1])
+            and isinstance(pr[2], list) and len(pr[2]) == R_F
+            and all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c < (1 << T_F) for c in pr[2])
+            and isinstance(pr[3], list) and len(pr[3]) == R_F
+            and all(isinstance(z, tuple) and len(z) == 3 and all(is_scalar(x) for x in z) for z in pr[3]))
+
+
+def mp_hash_ok(label, A, B, pr):
+    """The B_F-bit hash of every repetition is zero."""
+    C0, Ts, cs, zs = pr
+    pre = _mp_prefix(label, A, B, C0, Ts)
+    return all(_mp_hash(pre, j, cs[j], zs[j]) == 0 for j in range(R_F))
+
+
+def mp_equations(A, B, pr):
+    """Exponent lists of the 2 R_F verification equations, each of the form
+    g^z1 h^z2 = T1 B^c and A^z1 h^z3 = T2 C0^c."""
+    C0, Ts, cs, zs = pr
+    return [(T1, T2, c, z) for (T1, T2), c, z in zip(Ts, cs, zs)]
 
 
 def pack(xs) -> bytes:
@@ -258,6 +331,7 @@ class RefreshRun:
         self.A = {}             # (e, i) -> key commitment (public)
         self.blamed = defaultdict(set)
         self.R_e = defaultdict(set)
+        self.pending = None
         self.epoch = 0
         self.p4_posted = set()
         fixed()
@@ -594,8 +668,7 @@ class RefreshRun:
             Acom = {(i, q): eval_commit(com.V[("al", q)], i) for i in com.m for q in range(M)}
             Bcom = {(i, q): eval_commit(com.V[("be", q)], i) for i in com.m for q in range(M)}
         # P2: member i deals a sharing of alpha(i)beta(i) with a proof of correct multiplication
-        def mp_challenge(Ai, Bi, C0, T1, T2):
-            return int.from_bytes(hashlib.sha256(digest_elems(f"mulproof|{com.label}", [Ai, Bi, C0, T1, T2])).digest(), "big") % P
+        lab = com.label
         p2 = {}
         failed = []
         for i, mem in com.m.items():
@@ -613,51 +686,57 @@ class RefreshRun:
                         gam = (gam + 1) % P
                     C0 = ped(gam, tau)
                     w = (tau - be * alb) % P
-                    k1, k2, k3 = rand_scalar(mem.rng), rand_scalar(mem.rng), rand_scalar(mem.rng)
-                    Ai = Acom[(i, q)]
-                    T1 = ped(k1, k2)
-                    T2 = (Ai ** k1) * fixed()[1].exp(k3)
-                    ch = mp_challenge(Ai, Bcom[(i, q)], C0, T1, T2)
-                    proofs.append((C0, T1, T2, (k1 + ch * be) % P, (k2 + ch * beb) % P, (k3 + ch * w) % P))
+                    proofs.append(mp_prove(lab, Acom[(i, q)], Bcom[(i, q)], C0, be, beb, w, mem.rng))
                     specs.append((("g", q, i), gam, tau, C0))
             dl = self.deal(com, i, com, specs, "P2", [(("g", q, i), True) for q in range(M)])
-            mt.post(com.label, i, M * (EB + 2 * EB + 3 * SB), "proof:P2")   # C0, T1, T2, z1..z3
+            # C0, then per repetition T1, T2, the 16-bit challenge and z1..z3
+            mt.post(com.label, i, M * (EB + R_F * (2 * EB + 3 * SB + 2)), "proof:P2")
             p2[i] = (dl, proofs)
-        # public batch verification of all multiplication proofs; the challenges are
-        # recomputed, and the batching coefficients are drawn after all proofs are posted
-        HOOKS.get("mp", lambda *a: None)(self, com, p2, Acom, Bcom, mp_challenge, M)
-        def proof_ok(pr):
-            return (isinstance(pr, tuple) and len(pr) == 6 and all(is_elem(x) for x in pr[:3])
-                    and all(is_scalar(x) for x in pr[3:]))
+        # public verification of all multiplication proofs: every repetition's hash is
+        # checked, and the algebraic equations are batched with coefficients drawn after
+        # all proofs are posted
+        HOOKS.get("mp", lambda *a: None)(self, com, p2, Acom, Bcom, lab, M)
         for i in [i for i in p2 if not (isinstance(p2[i][1], list) and len(p2[i][1]) == M
-                                        and all(proof_ok(pr) for pr in p2[i][1]))]:     # malformed proofs
+                                        and all(mp_shape_ok(pr) for pr in p2[i][1]))]:     # malformed proofs
             self.blame(com, i, "malformed:P2")
             failed.append(i)
             del p2[i]
+        bad_provers = []
         with mt.public(com.label):
+            for i in sorted(p2):
+                if not all(mp_hash_ok(lab, Acom[(i, q)], Bcom[(i, q)], pr) for q, pr in enumerate(p2[i][1])):
+                    bad_provers.append(i)
             h = hashlib.sha256(b"mp-batch")
             for i in sorted(p2):
-                for (C0, T1, T2, z1, z2, z3) in p2[i][1]:
-                    h.update(C0.to_bytes() + T1.to_bytes() + T2.to_bytes() + pack((z1, z2, z3)))
-            coef = iter(coeffs_from(h.digest(), 2 * M * len(p2)))
+                for (C0, Ts, cs, zs) in p2[i][1]:
+                    h.update(C0.to_bytes() + b"".join(T1.to_bytes() + T2.to_bytes() for T1, T2 in Ts)
+                             + b"".join(c.to_bytes(2, "big") for c in cs)
+                             + b"".join(pack(z) for z in zs))
+            live = [i for i in sorted(p2) if i not in bad_provers]
+            coef = iter(coeffs_from(h.digest(), 2 * R_F * M * len(live)))
             bases, exps = [], []
             gz = hz = 0
-            for i in sorted(p2):
-                for q, (C0, T1, T2, z1, z2, z3) in enumerate(p2[i][1]):
-                    ch = mp_challenge(Acom[(i, q)], Bcom[(i, q)], C0, T1, T2)
-                    r1, r2 = next(coef), next(coef)
-                    gz += r1 * z1
-                    hz += r1 * z2 + r2 * z3
-                    bases += [Acom[(i, q)], T1, Bcom[(i, q)], T2, C0]
-                    exps += [r2 * z1, -r1 % P, (-r1 * ch) % P, -r2 % P, (-r2 * ch) % P]
-            ok = (ped(gz % P, hz % P) * multiexp(bases, exps)) == IDENTITY
-            bad_provers = []
+            for i in live:
+                for q, (C0, Ts, cs, zs) in enumerate(p2[i][1]):
+                    ea = eb = ec = 0
+                    for (T1, T2), c, (z1, z2, z3) in zip(Ts, cs, zs):
+                        r1, r2 = next(coef), next(coef)
+                        gz += r1 * z1
+                        hz += r1 * z2 + r2 * z3
+                        ea += r2 * z1
+                        eb -= r1 * c
+                        ec -= r2 * c
+                        bases += [T1, T2]
+                        exps += [-r1 % P, -r2 % P]
+                    bases += [Acom[(i, q)], Bcom[(i, q)], C0]
+                    exps += [ea % P, eb % P, ec % P]
+            ok = (ped(gz % P, hz % P) * multiexp(bases, exps)) == IDENTITY if live else True
             if not ok:   # check proof by proof and blame the provers whose proofs fail
-                for i in sorted(p2):
-                    for q, (C0, T1, T2, z1, z2, z3) in enumerate(p2[i][1]):
+                for i in live:
+                    for q, (C0, Ts, cs, zs) in enumerate(p2[i][1]):
                         Ai, Bi = Acom[(i, q)], Bcom[(i, q)]
-                        ch = mp_challenge(Ai, Bi, C0, T1, T2)
-                        if ped(z1, z2) != T1 * Bi ** ch or (Ai ** z1) * fixed()[1].exp(z3) != T2 * C0 ** ch:
+                        if any(ped(z1, z2) != T1 * Bi ** c or (Ai ** z1) * fixed()[1].exp(z3) != T2 * C0 ** c
+                               for (T1, T2), c, (z1, z2, z3) in zip(Ts, cs, zs)):
                             bad_provers.append(i)
                             break
         for i in bad_provers:
@@ -677,6 +756,12 @@ class RefreshRun:
         public_contrib = {}
         if failed:
             self.R_e[self.epoch] |= set(failed)
+        # stop rule: a run stops before its online phase if |R_e| >= t_Z (in the first
+        # refresh counted together with setup); its triples would be public
+        exposed = self.R_e[self.epoch] | (self.R_e[0] if self.epoch == 1 else set())
+        if len(exposed) >= self.t:
+            raise RefreshStopped(f"|R_e| = {len(exposed)} >= t_Z = {self.t}: run stopped before the online phase")
+        if failed:
             p4_done = {}
             for i in failed:
                 gams = []
@@ -816,6 +901,7 @@ class RefreshRun:
     # ------------------------------------------------------------ the refresh
     def refresh(self):
         n, k, t, E, mt = self.n, self.k, self.t, self.E, self.meter
+        assert self.pending is None, "a handover is pending: no new refresh before it"
         e = self.epoch
         old = self.com
         new = Committee(e + 1, n, self.rng)
@@ -1069,7 +1155,30 @@ class RefreshRun:
                 with mt.own(new.label, j):
                     mem.sh[("tag", tg)] = (sum(l * trec[(d, j)][s][0] for l, d in zip(lam, Pt)) % P,
                                            sum(l * trec[(d, j)][s][1] for l, d in zip(lam, Pt)) % P)
-        # step 5: erasure at the handover time: old committee's state and every
+        # step 5: confirmations. A member of C_{e+1} whose key matches A_{e+1,i'}
+        # confirms on BB; the handover waits for t_Z confirmations, and missing
+        # confirmations only postpone it, with no new protocol message.
+        noconf = self.faults.get("noconfirm", {}).get(e, set())
+        self.pending = (old, new, e)
+        self.confirmed = set()
+        self.confirm([j for j in new.m if j not in noconf])
+        return new
+
+    def confirm(self, members):
+        """Post the confirmations of `members`; hand over once t_Z are posted.
+        Returns True when the handover has happened."""
+        if self.pending is None:
+            return True
+        old, new, e = self.pending
+        for j in members:
+            mem = new.m[j]
+            if j in self.confirmed or mem.key is None or ped(*mem.key) != self.A[(e + 1, j)]:
+                continue
+            self.meter.post(new.label, j, EB + SB, "confirm")      # signature under the role key
+            self.confirmed.add(j)
+        if len(self.confirmed) < self.t:
+            return False
+        # erasure at the handover time: old committee's state and every
         # decryption key used for this refresh
         for mem in old.m.values():
             mem.sh.clear()
@@ -1079,7 +1188,8 @@ class RefreshRun:
             mem.dk = None
         self.epoch = e + 1
         self.com = new
-        return new
+        self.pending = None
+        return True
 
     # ------------------------------------------------------------ checks (harness only)
     def check_epoch(self, old_keys=None):

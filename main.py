@@ -162,6 +162,8 @@ CONFIG = {
         "rhos": [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40],
         "main_n": 100, "main_k_R2": 40, "main_t_z": 50,
         "target_log2": -40,
+        # silent (offline) honest members allowed per refresh, as a fraction of n
+        "off_frac": 0.05,
         "min_committee_rhos": [0.10, 0.15, 0.20, 0.25, 0.30],
         # E2 functional prototype (small parameters; MPC simulated)
         "functional": {"n": 9, "k": 3, "t_z": 5, "epochs": 3, "trace_runs": 20,
@@ -244,8 +246,9 @@ def main(profile: str):
 
     print("E1 committee-sampling bounds ...")
     res["E1_bounds"] = security.bounds_table(cfg["population_N"], cfg["main_n"], cfg["main_k_R2"],
-                                             cfg["main_t_z"], cfg["rhos"])
-    res["E1_min_committee"] = [security.min_committee(cfg["population_N"], r, cfg["target_log2"])
+                                             cfg["main_t_z"], cfg["rhos"], cfg.get("off_frac", 0.0))
+    res["E1_min_committee"] = [security.min_committee(cfg["population_N"], r, cfg["target_log2"],
+                                                      off_frac=cfg.get("off_frac", 0.0))
                                for r in cfg["min_committee_rhos"]]
 
     print("E2 functional prototype ...")
@@ -287,6 +290,65 @@ def main(profile: str):
     print(f"done in {res['runtime_s']:.1f} s -> results.json")
 
 
+def e1_numbers(res):
+    """The paper numbers of the committee-sampling bounds (E1, machine-independent)."""
+    pn = {}
+    for row in res["E1_bounds"]:
+        pn[f"rho{row['rho']:.2f}"] = {
+            "PAPR_privacy_log2": round(row["PAPR"]["privacy_fail"], 1),
+            "PAPR_liveness_log2": round(row["PAPR"]["liveness_fail"], 1),
+            "R1_privRcorrupt_log2": round(row["R1"]["privacy_fail_R_corrupt"], 1),
+            "R2_privRcorrupt_log2": round(row["R2"]["privacy_fail_R_corrupt"], 1),
+            "ours_liveness_log2": round(row["R2"]["liveness_fail"], 1),
+            "ours_frame_log2": round(row["R2"]["frame_risk"], 1),
+        }
+    pn["min_committee"] = res["E1_min_committee"]
+    return pn
+
+
+def bounds_only(profile: str):
+    """Recompute only the machine-independent sampling bounds (E1) -> results-bounds.json."""
+    cfg = CONFIG[profile]
+    res = {"profile": profile, "config": cfg, "kind": "bounds-only"}
+    res["E1_bounds"] = security.bounds_table(cfg["population_N"], cfg["main_n"], cfg["main_k_R2"],
+                                             cfg["main_t_z"], cfg["rhos"], cfg.get("off_frac", 0.0))
+    res["E1_min_committee"] = [security.min_committee(cfg["population_N"], r, cfg["target_log2"],
+                                                      off_frac=cfg.get("off_frac", 0.0))
+                               for r in cfg["min_committee_rhos"]]
+    res["paper_numbers_E1"] = e1_numbers(res)
+    with open("results-bounds.json", "w", encoding="utf-8") as fh:
+        json.dump(res, fh, indent=2, default=str)
+    print(json.dumps(res["paper_numbers_E1"], indent=2))
+    print("done -> results-bounds.json")
+
+
+def costs_only(profile: str):
+    """Re-measure the unit costs (E4) and recompute the cost model (E3) -> results-costs.json.
+    Takes about a minute; the refresh (E5) and the other experiments are not rerun."""
+    cfg = CONFIG[profile]
+    t0 = time.time()
+    res = {"profile": profile, "config": cfg, "kind": "costs-only", "backend": grp.BACKEND,
+           "machine_label": cfg.get("machine_label", platform.platform()),
+           "python": platform.python_version()}
+    if "fallback" in grp.BACKEND:
+        sys.exit("BLS12-381 package not found; the cost run needs it.")
+    print("E4 micro-benchmarks ...")
+    unit = bench.unit_costs(cfg["bench_reps"], cfg["bench_msm_size"], cfg["seed"])
+    res["E4_unit_costs"] = unit
+    res["E4_escrow_at_size"] = escrow_at_size(cfg["escrow_timing_letters"], cfg["escrow_timing_reps"], cfg["seed"])
+    print("E3 cost model ...")
+    res["E3_costs"] = [costs.sizes_and_costs(n, k, tz, cfg["epochs"],
+                                             unit["element_bytes"], unit["scalar_bytes"], unit,
+                                             cfg["trace_eps"], cfg["trace_delta_log2"])
+                       for n, k, tz in cfg["cost_points"]]
+    res["paper_numbers_costs"] = cost_numbers(res)
+    res["runtime_s"] = time.time() - t0
+    with open("results-costs.json", "w", encoding="utf-8") as fh:
+        json.dump(res, fh, indent=2, default=str)
+    print(json.dumps(res["E4_unit_costs"], indent=2))
+    print(f"done in {res['runtime_s']:.1f} s -> results-costs.json")
+
+
 def paper_numbers(res):
     """The exact numbers quoted in the paper."""
     pn = {}
@@ -314,6 +376,32 @@ def paper_numbers(res):
         pn["honest_accusations_all"] = pn["honest_accusations"] + pn["half_eps0_honest_accusations"]
     if "framing_P2" in f:
         pn["P2_victim_framed"] = f["framing_P2"]["victim_accused"]
+    pn.update(cost_numbers(res))
+    pn.update(e1_numbers(res))
+    e5 = res.get("E5_refresh")
+    if e5:
+        for r in e5["points"]:
+            pn[f"refresh_n{r['n']}"] = {
+                "checks_pass": r["all_checks_pass"],
+                "MB_per_member": round(r["old_member_bytes_mean"] / 2**20, 2),
+                "cpu_s_per_member": round(r["old_member_cpu_s_total_mean"], 1),
+                "cpu_s_own": round(r["old_member_cpu_s_own_mean"], 2),
+                "cpu_s_public": round(r["old_member_cpu_s_public"], 1),
+                "public_share_of_cpu": round(r["old_member_cpu_s_public"] / r["old_member_cpu_s_total_mean"], 3),
+                "new_member_cpu_s": round(r["new_member_cpu_s_total_mean"], 1),
+                "new_member_MB": round(r["new_member_bytes_mean"] / 2**20, 2),
+                "wall_s": round(r["wall_s_last_refresh"], 1)}
+        pn["refresh_rollover_epochs"] = e5["rollover"]["refreshes"] + 1
+        pn["refresh_rollover_checks_pass"] = e5["rollover"]["all_checks_pass"]
+        pn["refresh_faults"] = e5["faults"]
+        pn["refresh_attack_tests_passed"] = e5["attack_tests"]["all_passed"]
+        pn["refresh_attack_tests"] = e5["attack_tests"]["attack_count"]
+    return pn
+
+
+def cost_numbers(res):
+    """The paper numbers of the cost model (E3, from the E4 unit costs)."""
+    pn = {}
     for c in res["E3_costs"]:
         pn[f"n{c['n']}"] = {
             "letters": c["letters"],
@@ -348,37 +436,14 @@ def paper_numbers(res):
             "trace_full_single_core_years": round(c["trace_full_single_s"] / (3600 * 24 * 365), 1),
             "trace_full_any_core_years": round(c["trace_full_any_s"] / (3600 * 24 * 365), 1),
         }
-    for row in res["E1_bounds"]:
-        pn[f"rho{row['rho']:.2f}"] = {
-            "PAPR_privacy_log2": round(row["PAPR"]["privacy_fail"], 1),
-            "PAPR_liveness_log2": round(row["PAPR"]["liveness_fail"], 1),
-            "R1_privRcorrupt_log2": round(row["R1"]["privacy_fail_R_corrupt"], 1),
-            "R2_privRcorrupt_log2": round(row["R2"]["privacy_fail_R_corrupt"], 1),
-            "ours_liveness_log2": round(row["R2"]["liveness_fail"], 1),
-            "ours_frame_log2": round(row["R2"]["frame_risk"], 1),
-        }
-    pn["min_committee"] = res["E1_min_committee"]
-    e5 = res.get("E5_refresh")
-    if e5:
-        for r in e5["points"]:
-            pn[f"refresh_n{r['n']}"] = {
-                "checks_pass": r["all_checks_pass"],
-                "MB_per_member": round(r["old_member_bytes_mean"] / 2**20, 2),
-                "cpu_s_per_member": round(r["old_member_cpu_s_total_mean"], 1),
-                "cpu_s_own": round(r["old_member_cpu_s_own_mean"], 2),
-                "cpu_s_public": round(r["old_member_cpu_s_public"], 1),
-                "public_share_of_cpu": round(r["old_member_cpu_s_public"] / r["old_member_cpu_s_total_mean"], 3),
-                "new_member_cpu_s": round(r["new_member_cpu_s_total_mean"], 1),
-                "new_member_MB": round(r["new_member_bytes_mean"] / 2**20, 2),
-                "wall_s": round(r["wall_s_last_refresh"], 1)}
-        pn["refresh_rollover_epochs"] = e5["rollover"]["refreshes"] + 1
-        pn["refresh_rollover_checks_pass"] = e5["rollover"]["all_checks_pass"]
-        pn["refresh_faults"] = e5["faults"]
-        pn["refresh_attack_tests_passed"] = e5["attack_tests"]["all_passed"]
-        pn["refresh_attack_tests"] = e5["attack_tests"]["attack_count"]
     return pn
 
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(args[0] if args else "paper")
+    if "--bounds-only" in sys.argv:
+        bounds_only(args[0] if args else "paper")
+    elif "--costs-only" in sys.argv:
+        costs_only(args[0] if args else "paper")
+    else:
+        main(args[0] if args else "paper")

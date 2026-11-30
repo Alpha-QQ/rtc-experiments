@@ -75,11 +75,16 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     out["refresh_L_secrets"] = l_secrets
     out["refresh_preproc_bytes_per_member"] = 3 * mults * per_sharing_bytes
     # Proof of correct multiplication for each triple a member deals in
-    # preprocessing (Sigma protocol on Pedersen commitments: 3 group elements and
-    # 5 scalars; 6 exponentiations to prove, 9 to verify). Opened shares carry
+    # preprocessing: Sigma protocol on Pedersen commitments made non-interactive
+    # with Fischlin's transform (r_F repetitions, each with first message T1, T2,
+    # a 16-bit challenge and responses z1, z2, z3; 4 exponentiations and 2^b
+    # hashes in expectation to prove; to verify, r_F hashes and 2 r_F + 3
+    # multi-exponentiation elements in the batched check). The constant-term
+    # commitment C0 is counted with the sharing. Opened shares carry
     # their Pedersen randomness and are checked against the commitments (one
     # extra scalar each, verified homomorphically with the share check).
-    mproof_b = 2 * elem_b + 3 * scalar_b    # T1, T2, z1, z2, z3 (refresh_run.py)
+    rF_m, bF_m = unit.get("fischlin_r", 16), unit.get("fischlin_b", 8)
+    mproof_b = rF_m * (2 * elem_b + 3 * scalar_b + 2)    # per repetition T1, T2, c, z1, z2, z3 (refresh_run.py)
     out["refresh_mult_proof_bytes_per_member"] = mults * mproof_b
     # openings: d, f per multiplication and one per inversion (share + randomness),
     # and the private opening of each new key's re-randomised sharing (2 scalars)
@@ -101,8 +106,9 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     out["recovery_verify_s_per_subshare_pair"] = 2 * t_z * unit["multiexp_per_elem"]  # per triple
     commit_elems = deal_count * t_z
     verify_elems = n * deal_count * t_z             # verify every received share
-    prove_s = mults * 6 * unit["exp"]
-    verify_proofs_s = n * mults * 9 * unit["exp"]  # check every dealer's multiplication proofs
+    prove_s = mults * rF_m * (4 * unit["exp"] + 2 ** bF_m * h)
+    # check every dealer's multiplication proofs (hashes, then one batched check)
+    verify_proofs_s = n * mults * (rF_m * h + (2 * rF_m + 3) * unit["multiexp_per_elem"])
     out["refresh_cpu_s_per_member_full_verify"] = (commit_elems + verify_elems) * unit["multiexp_per_elem"] + prove_s + verify_proofs_s
     out["refresh_cpu_s_per_member_optimistic"] = commit_elems * unit["multiexp_per_elem"] + prove_s
 
