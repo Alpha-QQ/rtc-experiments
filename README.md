@@ -4,6 +4,12 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
+## Version 2026-12-01
+
+- Stop rule: a run that stops when P2 ends no longer adds its failed members
+  to R_e (nothing was reconstructed), so it can be repeated. No reported
+  number changes; the 2026-11-30 results remain valid.
+
 ## Version 2026-11-30b (unit-cost fix)
 
 - The hash and scalar-multiplication unit costs are now timed in batches of

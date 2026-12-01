@@ -754,13 +754,14 @@ class RefreshRun:
         failed = sorted(set(failed))
         # P3/P4: public alpha(i), beta(i) for failed members, from the dealers of the summands
         public_contrib = {}
+        # stop rule: a run stops when P2 ends if its failed members together with R_e
+        # (in the first refresh also R_0) number at least t_Z; its triples would be
+        # public. A stopped run reconstructs nothing, so R_e is left unchanged.
+        exposed = set(failed) | self.R_e[self.epoch] | (self.R_e[0] if self.epoch == 1 else set())
+        if len(exposed) >= self.t:
+            raise RefreshStopped(f"|R_e u failed| = {len(exposed)} >= t_Z = {self.t}: run stopped before the online phase")
         if failed:
             self.R_e[self.epoch] |= set(failed)
-        # stop rule: a run stops before its online phase if |R_e| >= t_Z (in the first
-        # refresh counted together with setup); its triples would be public
-        exposed = self.R_e[self.epoch] | (self.R_e[0] if self.epoch == 1 else set())
-        if len(exposed) >= self.t:
-            raise RefreshStopped(f"|R_e| = {len(exposed)} >= t_Z = {self.t}: run stopped before the online phase")
         if failed:
             p4_done = {}
             for i in failed:
