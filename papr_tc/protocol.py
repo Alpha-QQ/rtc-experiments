@@ -64,6 +64,18 @@ class Era:
         self.commit = {}    # (e, i) -> Pedersen commitment g^a h^rho (public)
         self.poly = {}      # e -> coefficients (inside the ideal functionality)
         self.epoch = 0
+        # Per-period tracing trapdoor tau_e = tau_e^A + tau_e^C (arbiter part + committee
+        # part, the latter shared and opened in refresh_run.py; here one value): T_e = g^tau_e is
+        # public before period e starts, and tau_e is posted only when every escrow
+        # created in period e has expired (the prototype has one epoch per period).
+        # Escrow proofs are "R_esc OR knowledge of tau_e"; requests are served only
+        # for escrows that have not expired, so a proof made with a posted tau_e
+        # is never served.
+        self.tau, self.T = {}, {}
+        for e in range(1, params.epochs + 1):
+            self.tau[e] = rand_scalar(self.rng)
+            self.T[e] = G ** self.tau[e]
+        self.released = {}   # e -> tau_e, posted when the escrows created in period e expire
 
     # ------------------------------------------------------------------ keys
     def _issue_epoch(self, e):
@@ -116,33 +128,57 @@ class Era:
             ct["proof"] = self._prove_escrow(ct, r, r2)
         return ct, K
 
+    def expire(self, created):
+        """Every escrow created in period `created` has expired: the arbiter posts tau.
+        (In the prototype a window runs to the end of the era, so this is called
+        explicitly by the functional test.)"""
+        self.released[created] = self.tau[created]
+
+    def request_ok(self, ct) -> bool:
+        """Members and R serve a request only for an escrow whose proof verifies
+        and whose validity has not ended; tau of its period is then still secret."""
+        return self.verify_escrow(ct) and ct["created"] not in self.released
+
     def _batch(self, ct):
-        lts = sorted(ct["c"])
-        # beta_l = H(ct, l): one digest over the whole ciphertext (all components, C_0,
-        # C_R, C_M), then one short hash per tag, so a component cannot be changed
-        # after the coefficients are fixed.
-        digest = hash_to_scalar("batch-ct", ct["C_0"], ct["C_R"], ct["C_M"], *[ct["c"][lt] for lt in lts])
-        coef = [hash_to_scalar("batch", digest, lt[0], lt[1]) for lt in lts]
-        C = multiexp([ct["c"][lt] for lt in lts], coef)
-        B = multiexp([self.Y[lt] for lt in lts], coef)
-        return C, B
+        return batch(self.Y, ct)
+
+    # Escrow proof: CDS OR-composition of the escrow relation (batched
+    # components, C_0, C_R) and knowledge of tau_e for T_e, e = creation epoch.
+    # The prototype uses Fiat-Shamir for the escrow proof (the paper's Fischlin
+    # version is costed analytically in costs.py); the challenge is split as
+    # ch = c1 + c2 mod p between the two branches.
+    def _or_hash(self, ct, C, B, T1, T2, T3, A):
+        return hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], ct["created"],
+                              self.T[ct["created"]], T1, T2, T3, A)
 
     def _prove_escrow(self, ct, r, r2):
+        """Real branch with witness (r, r'); the trapdoor branch is simulated."""
         C, B = self._batch(ct)
+        T = self.T[ct["created"]]
         w1, w2 = rand_scalar(self.rng), rand_scalar(self.rng)
         T1, T2, T3 = B ** w1, G ** w2, G ** w1
-        ch = hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], T1, T2, T3)
-        return (ch, (w1 + ch * r) % ORDER, (w2 + ch * r2) % ORDER)
+        c2, z3 = rand_scalar(self.rng), rand_scalar(self.rng)
+        A = (G ** z3) / (T ** c2)
+        ch = self._or_hash(ct, C, B, T1, T2, T3, A)
+        c1 = (ch - c2) % ORDER
+        return (c1, (w1 + c1 * r) % ORDER, (w2 + c1 * r2) % ORDER, c2, z3)
+
+    def prove_with_trapdoor(self, ct, tau):
+        """Proof from tau_e alone (used by the tracer once tau_e is released);
+        the escrow branch is simulated, so the components may be arbitrary."""
+        C, B = self._batch(ct)
+        c1, z1, z2 = rand_scalar(self.rng), rand_scalar(self.rng), rand_scalar(self.rng)
+        T1 = (B ** z1) / (C ** c1)
+        T2 = (G ** z2) / (ct["C_R"] ** c1)
+        T3 = (G ** z1) / (ct["C_0"] ** c1)
+        w = rand_scalar(self.rng)
+        A = G ** w
+        ch = self._or_hash(ct, C, B, T1, T2, T3, A)
+        c2 = (ch - c1) % ORDER
+        return (c1, z1, z2, c2, (w + c2 * tau) % ORDER)
 
     def verify_escrow(self, ct) -> bool:
-        C, B = self._batch(ct)
-        if B == IDENTITY or ct["C_R"] == IDENTITY or ct["C_0"] == IDENTITY:
-            return False                     # degenerate statements are rejected
-        ch, z1, z2 = ct["proof"]
-        T1 = (B ** z1) / (C ** ch)
-        T2 = (G ** z2) / (ct["C_R"] ** ch)
-        T3 = (G ** z1) / (ct["C_0"] ** ch)
-        return ch == hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], T1, T2, T3)
+        return verify_escrow_public(self.Y, self.T, ct)
 
     # ------------------------------------------------------------ decryption
     def part_dec(self, e, i, ct):
@@ -170,6 +206,35 @@ class Era:
         ids = sorted(shares)[: self.p.k]
         Xr = multiexp([shares[i] for i in ids], lagrange_at_zero(ids))
         return ct["C_M"] / (Xr * d_R)
+
+
+def batch(Y, ct):
+    lts = sorted(ct["c"])
+    # beta_l = H(ct, l): one digest over the whole ciphertext (all components, C_0,
+    # C_R, C_M), then one short hash per tag, so a component cannot be changed
+    # after the coefficients are fixed.
+    digest = hash_to_scalar("batch-ct", ct["C_0"], ct["C_R"], ct["C_M"], *[ct["c"][lt] for lt in lts])
+    coef = [hash_to_scalar("batch", digest, lt[0], lt[1]) for lt in lts]
+    return multiexp([ct["c"][lt] for lt in lts], coef), multiexp([Y[lt] for lt in lts], coef)
+
+
+def verify_escrow_public(Y, T, ct) -> bool:
+    """Public check of the OR proof; needs only the public Y_l and T_e."""
+    if ct.get("proof") is None or ct.get("created") not in T:
+        return False
+    if any(lt not in Y for lt in ct["c"]):
+        return False
+    C, B = batch(Y, ct)
+    if B == IDENTITY or ct["C_R"] == IDENTITY or ct["C_0"] == IDENTITY:
+        return False                     # degenerate statements are rejected
+    c1, z1, z2, c2, z3 = ct["proof"]
+    T1 = (B ** z1) / (C ** c1)
+    T2 = (G ** z2) / (ct["C_R"] ** c1)
+    T3 = (G ** z1) / (ct["C_0"] ** c1)
+    A = (G ** z3) / (T[ct["created"]] ** c2)
+    ch = hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], ct["created"],
+                        T[ct["created"]], T1, T2, T3, A)
+    return (c1 + c2) % ORDER == ch
 
 
 # ======================================================================
@@ -209,6 +274,23 @@ class CoalitionDecoder:
         return multiexp(ds, lagrange_at_zero(sub)) * (ct["C_R"] ** self.sk_R)
 
 
+class ProofCheckingDecoder:
+    """A coalition decoder that first checks the escrow proof with the public
+    Y_l and T_e (copied in when the box is built) and answers garbage if the
+    proof does not verify. A tracer that gives no proof, or a proof only for
+    the unmodified ciphertext, cannot trace it; test escrows proven with the
+    posted trapdoor tau_e pass its check."""
+
+    def __init__(self, era: Era, S_by_epoch: dict, rng, eps=1.0):
+        self.inner = CoalitionDecoder(era, S_by_epoch, rng, eps)
+        self.Y, self.T = dict(era.Y), dict(era.T)
+
+    def __call__(self, ct):
+        if not verify_escrow_public(self.Y, self.T, ct):
+            return G ** rand_scalar(random.Random(hash_to_scalar("reject", ct["C_0"], ct["C_R"])))
+        return self.inner(ct)
+
+
 class FramingDecoder:
     """Proposition 2: >= t_Z members of epoch e open the letter secrets of their
     epoch (possible only with >= t_Z of them), unscale k keys to recover x,
@@ -235,7 +317,8 @@ def hoeffding_trials(precision: float, tests: int, delta_log2: float) -> int:
     return math.ceil((math.log(2 * tests) - delta_log2 * math.log(2)) / (2 * precision ** 2))
 
 
-def trace(era: Era, decoder, eps: float, rng, delta_log2=-40, max_traitors=None, cap_trials=None):
+def trace(era: Era, decoder, eps: float, rng, delta_log2=-40, max_traitors=None, cap_trials=None,
+          with_proofs=True):
     """Fast sound tracer (Section V-H of the paper).
     The tracer first picks the creation epoch whose escrow format the decoder
     accepts (escrows carry only letters of epochs >= their creation epoch).
@@ -243,6 +326,11 @@ def trace(era: Era, decoder, eps: float, rng, delta_log2=-40, max_traitors=None,
     randomising c_l alone lowers the success rate by >= gamma/2 (gamma=eps/4).
     delta_log2 is the FINAL framing budget; the per-estimate error is reduced
     by the factor (1 + 4L/gamma) of Theorem G4.
+    Test escrows carry C_M = pk_P K for a random identity and, if with_proofs,
+    an escrow proof made with the trapdoor tau_e of their creation period e; the
+    tracer runs once the escrows of period e have expired and tau_e is posted (in
+    the prototype it reads tau_e from the arbiter's table). with_proofs=False gives the old
+    tracer, which passes no proof (control runs).
     Returns (accused set of (member, epoch), decoder calls, info)."""
     gamma = eps / 4
     calls = 0
@@ -254,12 +342,12 @@ def trace(era: Era, decoder, eps: float, rng, delta_log2=-40, max_traitors=None,
         rand_set = set(fixed) | set(state["cand"][:prefix_len])
         ok = 0
         for _ in range(T):
-            ct, K = era.escrow(G, prove=False, created=state["created"])  # tracer needs no proof
+            ct, K = era.escrow(G ** rand_scalar(rng), prove=False, created=state["created"])
             for lt in rand_set:
                 ct["c"][lt] = G ** rand_scalar(rng)
+            ct["proof"] = era.prove_with_trapdoor(ct, era.tau[state["created"]]) if with_proofs else None
             calls += 1
-            # the decoder sees only the components, C_0 and C_R (no C_M, no proof)
-            ok += decoder({"c": ct["c"], "C_0": ct["C_0"], "C_R": ct["C_R"]}) == K
+            ok += decoder(ct) == K
         return ok / T
 
     L_max = len(era.window(1))

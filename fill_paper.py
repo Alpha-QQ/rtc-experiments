@@ -26,7 +26,7 @@ def fmt_log(x):
 
 def years(x):
     if x < 1:
-        return f"{x:.2f}"
+        return f"{x:.2g}"
     return f"{x:,.1f}".replace(",", "{,}")
 
 
@@ -71,6 +71,7 @@ def build(res, machine):
         "escrowMs": f"{c100['escrow_total_s'] * 1e3:.0f}",
         "fischlinMs": f"{c100['escrow_fischlin_s'] * 1e3:.0f}",
         "fastFirstH": f"{main['trace_fast_first_h']:.1f}",
+        "fastFirstHProof": f"{main['trace_fast_first_h_proofs']:.1f}" if "trace_fast_first_h_proofs" in main else "[pending]",
         "fastFirstCalls": f"{main['trace_fast_first_calls']:,}".replace(",", "{,}"),
         "preprocMB": f"{c100['refresh_preproc_bytes_per_member'] / 2**20:.1f}",
         # from the unrounded byte count (the rounded paper number would round twice)
@@ -94,8 +95,15 @@ def build(res, machine):
         "commMB": f"{c100['refresh_comm_bytes_per_member'] / 2**20:.1f}",
         "fastCalls": f"{main['trace_fast_calls_per_traitor']:,}".replace(",", "{,}"),
         "fastH": f"{main['trace_fast_h_per_traitor']:.1f}",
-        "fullSingleY": years(main["trace_full_single_core_years"]),
-        "fullAnyY": years(main["trace_full_any_core_years"]),
+        # proof-checking decoders and the expiry rule; "[pending]" if the results file predates them
+        "checkRuns": str(pn.get("checking_runs", "[pending]")),
+        "checkCaught": str(pn.get("checking_caught_with_proofs", "[pending]")),
+        "checkCaughtNo": str(pn.get("checking_caught_without_proofs", "[pending]")),
+        "checkHonest": str(pn.get("checking_honest_accusations", "[pending]")),
+        "expiryOK": ("[pending]" if "expiry_rule_ok" not in pn else
+                     "verified" if pn["expiry_rule_ok"] else "FAILED"),
+        "fullSingleY": years(c100["trace_full_single_s"] / (3600 * 24 * 365)),
+        "fullAnyY": years(c100["trace_full_any_s"] / (3600 * 24 * 365)),
     }
     e5 = res.get("E5_refresh")
     if e5:
@@ -113,10 +121,13 @@ def build(res, machine):
             "rfAllOK": "passed" if all(r["all_checks_pass"] for r in e5["points"]) else "FAILED",
             "rfRollN": str(ro["n"]), "rfRollE": str(ro["E"]), "rfRollR": str(ro["refreshes"]),
             "rfRollOK": "passed" if ro["all_checks_pass"] else "FAILED",
+            "rfRollTau": str(len(ro.get("tau_opened", []))),
             "rfFaultN": str(fd["n"]), "rfFaultOK": "passed" if fd["all_checks_pass"] else "FAILED",
             "rfFaultCompl": str(fd["complaints"]), "rfFaultRes": str(fd["complaints_resolved"]),
             "rfPubPct": f"{100 * r100['old_member_cpu_s_public'] / r100['old_member_cpu_s_total_mean']:.0f}",
             "rfNewMB": f"{r100['new_member_bytes_mean'] / 2**20:.2f}",
+            # everything the refresh posts on BB (all members), from the run's per-kind byte counts
+            "rfBBGiB": f"{sum(r100['bytes_by_kind'].values()) / 2**30:.2f}",
             "rfFaultBlamed": str(len(fd["blamed"])),
             "rfFaultPthree": str(len(fd.get("p3_members", []))),
             "rfFaultPfour": str(len(fd.get("p4_dealers", []))),

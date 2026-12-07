@@ -4,6 +4,29 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
+## Version 2026-12-07
+
+- The tracing trapdoor of period j is tau_j = tau_j^A + tau_j^C: the arbiter
+  holds tau_j^A, and the committee generates tau_j^C with GJKR (one extra GJKR
+  sharing in the online round of each refresh, for the next period), reshares
+  it with the tag layer, and opens it when the escrows of period j expire.
+  E5 checks that every live tau^C reconstructs to its public T^C and that
+  every opened tau^C matches it (`trapdoor_part`; rollover `tau_opened`).
+  The cost model adds the E tau^C sharings, the extra GJKR sharing and the
+  opening. The refresh changed, so the full run must be repeated.
+
+## Version 2026-12-03
+
+- Tracing trapdoors are per period and the arbiter posts tau of a period only
+  when every escrow created in it has expired. Issuers no longer record
+  escrows; members and R serve a request only if the escrow proof verifies and
+  the escrow has not expired, so a proof made with a posted tau is never
+  served. E2 `expiry_rule` checks this (replaces `record_rule`).
+- Cost model: the full tracer against keys of one epoch uses c_max = t_Z - 1
+  (column "single"); `trace_fast_first_s_proofs` adds the trapdoor proof of
+  every test escrow, for decoders that check proofs.
+- `--recompute-costs` also accepts a full results.json.
+
 ## Version 2026-12-01
 
 - Stop rule: a run that stops when P2 ends no longer adds its failed members
@@ -16,6 +39,14 @@ the paper) are written to ONE file: `results.json`.
   1000 calls and the median is taken. Timing each sub-microsecond call alone
   let one OS interruption dominate the mean (the 2026-11-30 laptop run gave
   7.3 us per SHA-256 hash, against 0.64 us on 2026-11-20).
+- `python main.py --recompute-costs <results-costs file>` recomputes the cost
+  model (E3) from the unit costs (E4) already stored in that file, without new
+  timing, and writes `<name>-recomputed.json`.
+- Escrow proofs are OR-proofs: the escrow relation or knowledge of the
+  per-epoch trapdoor tau_e, which the arbiter posts after epoch e ends. Issuers
+  record accepted escrows; requests are served only for recorded escrows. The
+  tracer proves its test escrows with tau_e, so decoders that check proofs are
+  traced too (E2 `tracing_checking`, with a control tracer without proofs).
 - `python main.py --costs-only` re-measures only the unit costs (E4) and
   recomputes the cost model (E3) into `results-costs.json` (about a minute);
   `fill_paper.py ... --costs results-costs.json` takes E3/E4 from that file.

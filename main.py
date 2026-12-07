@@ -167,7 +167,7 @@ CONFIG = {
         "min_committee_rhos": [0.10, 0.15, 0.20, 0.25, 0.30],
         # E2 functional prototype (small parameters; MPC simulated)
         "functional": {"n": 9, "k": 3, "t_z": 5, "epochs": 3, "trace_runs": 20,
-                       "trace_runs_half": 10, "trace_eps": [1.0, 0.5], "trace_cap": 600},
+                       "trace_runs_half": 10, "trace_runs_checking": 10, "trace_eps": [1.0, 0.5], "trace_cap": 600},
         "protocol_timing_reps": 10,
         # E3 cost model at deployment sizes: (n, k, t_z)
         "cost_points": [[25, 10, 13], [50, 20, 25], [100, 40, 50], [200, 80, 100], [400, 160, 200]],
@@ -190,6 +190,7 @@ CONFIG["quick"] = dict(CONFIG["paper"])
 CONFIG["quick"].update({
     "rhos": [0.10, 0.25], "min_committee_rhos": [0.20],
     "functional": {"n": 7, "k": 2, "t_z": 4, "epochs": 3, "trace_runs": 4, "trace_runs_half": 2,
+                   "trace_runs_checking": 2,
                    "trace_eps": [1.0], "trace_cap": 200},
     "protocol_timing_reps": 3, "cost_points": [[100, 40, 50]],
     "bench_reps": 50, "bench_msm_size": 100,
@@ -349,6 +350,25 @@ def costs_only(profile: str):
     print(f"done in {res['runtime_s']:.1f} s -> results-costs.json")
 
 
+def recompute_costs(path: str):
+    """Recompute the cost model (E3) from the unit costs (E4) stored in an existing
+    results-costs file, without new timing; writes <name>-recomputed.json."""
+    with open(path, encoding="utf-8") as fh:
+        res = json.load(fh)
+    cfg = res["config"]
+    unit = res["E4_unit_costs"]
+    res["E3_costs"] = [costs.sizes_and_costs(n, k, tz, cfg["epochs"],
+                                             unit["element_bytes"], unit["scalar_bytes"], unit,
+                                             cfg["trace_eps"], cfg["trace_delta_log2"])
+                       for n, k, tz in cfg["cost_points"]]
+    res["paper_numbers_costs"] = cost_numbers(res)
+    res["recomputed_from"] = os.path.basename(path)
+    out = path[:-5] + "-recomputed.json" if path.endswith(".json") else path + "-recomputed.json"
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(res, fh, indent=2, default=str)
+    print(f"done -> {out}")
+
+
 def paper_numbers(res):
     """The exact numbers quoted in the paper."""
     pn = {}
@@ -376,6 +396,15 @@ def paper_numbers(res):
         pn["honest_accusations_all"] = pn["honest_accusations"] + pn["half_eps0_honest_accusations"]
     if "framing_P2" in f:
         pn["P2_victim_framed"] = f["framing_P2"]["victim_accused"]
+    c = f.get("tracing_checking", {}).get("summary")
+    if c and c["with_proofs"]["runs"] > 0:
+        pn["checking_runs"] = c["with_proofs"]["runs"]
+        pn["checking_caught_with_proofs"] = c["with_proofs"]["caught_at_least_one"]
+        pn["checking_caught_without_proofs"] = c["without_proofs"]["caught_at_least_one"]
+        pn["checking_honest_accusations"] = c["with_proofs"]["honest_accused"] + c["without_proofs"]["honest_accused"]
+    if "expiry_rule" in f:
+        rr = f["expiry_rule"]
+        pn["expiry_rule_ok"] = rr["valid_served"] and rr["trapdoor_copy_verifies"] and not rr["trapdoor_copy_served"]
     pn.update(cost_numbers(res))
     pn.update(e1_numbers(res))
     e5 = res.get("E5_refresh")
@@ -393,6 +422,7 @@ def paper_numbers(res):
                 "wall_s": round(r["wall_s_last_refresh"], 1)}
         pn["refresh_rollover_epochs"] = e5["rollover"]["refreshes"] + 1
         pn["refresh_rollover_checks_pass"] = e5["rollover"]["all_checks_pass"]
+        pn["refresh_rollover_tau_opened"] = len(e5["rollover"].get("tau_opened", []))
         pn["refresh_faults"] = e5["faults"]
         pn["refresh_attack_tests_passed"] = e5["attack_tests"]["all_passed"]
         pn["refresh_attack_tests"] = e5["attack_tests"]["attack_count"]
@@ -419,6 +449,7 @@ def cost_numbers(res):
             "trace_fast_h_per_traitor": round(c["trace_fast_s_per_traitor"] / 3600, 2),
             "trace_fast_first_calls": c["trace_fast_first_calls"],
             "trace_fast_first_h": round(c["trace_fast_first_s"] / 3600, 2),
+            "trace_fast_first_h_proofs": round(c["trace_fast_first_s_proofs"] / 3600, 2),
             "escrow_fischlin_ms": round(c["escrow_fischlin_s"] * 1e3, 1),
             "escrow_total_ms": round(c["escrow_total_s"] * 1e3, 1),
             "escrow_verify_total_ms": round(c["escrow_verify_total_s"] * 1e3, 1),
@@ -443,6 +474,8 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--bounds-only" in sys.argv:
         bounds_only(args[0] if args else "paper")
+    elif "--recompute-costs" in sys.argv:
+        recompute_costs(args[0])
     elif "--costs-only" in sys.argv:
         costs_only(args[0] if args else "paper")
     else:

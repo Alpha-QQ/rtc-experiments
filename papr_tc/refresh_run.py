@@ -327,7 +327,9 @@ class RefreshRun:
         self.meter = meter or Meter()
         self.faults = faults or {}
         self.pw = {j: [pow(j, c, P) for c in range(t)] for j in range(1, n + 1)}
-        self.Y = {}             # tag -> g^y (public)
+        self.Y = {}             # tag -> g^y (public); ("tau", j) -> T_j^C, the committee's part of the trapdoor of period j
+        self.nz = n + 1         # GJKR sharings per refresh: the n new tags and tau^C of the next period
+        self.tau_open = {}      # j -> tau_j^C opened by the committee when period j's escrows expire
         self.A = {}             # (e, i) -> key commitment (public)
         self.blamed = defaultdict(set)
         self.R_e = defaultdict(set)
@@ -628,6 +630,7 @@ class RefreshRun:
         for e in range(1, E + 1):
             for i in range(1, n + 1):
                 self._deal_tag_by_dealer(com, (e, i))
+        self._deal_tag_by_dealer(com, ("tau", 1))   # committee part of the trapdoor of period 1
         f = [self.x] + [rng.randrange(P) for _ in range(k - 1)]
         for i, mem in com.m.items():
             a = evals(f + [0] * (t - k), self.pw[i]) * inv(self.y_true[(1, i)]) % P
@@ -830,17 +833,18 @@ class RefreshRun:
         publishers blamed; d's tag secrets follow from t verified shares and its
         contribution to Y becomes public."""
         n, t, mt = self.n, self.t, self.meter
-        pub = {h: [shares[(d, h)][zoff + i] for i in range(n)] for h in sorted(old.m) if h != d}
+        nz = self.nz
+        pub = {h: [shares[(d, h)][zoff + i] for i in range(nz)] for h in sorted(old.m) if h != d}
         for h in pub:
             if ("gjkr-pub", d) in old.m[h].cheat:          # fault injection: wrong published share
                 pub[h][0] = ((pub[h][0][0] + 1) % P, pub[h][0][1])
         for h in pub:
-            mt.post(old.label, h, n * 2 * SB, "GJKR-reconstruct")
+            mt.post(old.label, h, nz * 2 * SB, "GJKR-reconstruct")
         with mt.public(old.label):
             good = []
             for h, vals in pub.items():
-                if (isinstance(vals, list) and len(vals) == n and all(is_share(v) for v in vals)
-                        and all(ped(*vals[i]) == multiexp(dealings[d].C[zoff + i], self.pw[h]) for i in range(n))):
+                if (isinstance(vals, list) and len(vals) == nz and all(is_share(v) for v in vals)
+                        and all(ped(*vals[i]) == multiexp(dealings[d].C[zoff + i], self.pw[h]) for i in range(nz))):
                     good.append(h)
                 else:
                     self.blame(old, h, "GJKR-reconstruct")
@@ -848,7 +852,7 @@ class RefreshRun:
                 raise RuntimeError("GJKR reconstruction needs t valid shares (honest participation fails)")
             good = good[:t]
             lam_h = lagrange_at_zero(good)
-            for i in range(n):
+            for i in range(nz):
                 z = sum(l * pub[h][i][0] for l, h in zip(lam_h, good)) % P
                 dealings[d].F[i] = [gexp(z)]
 
@@ -924,39 +928,40 @@ class RefreshRun:
             return ([(("key", d), a, rho, self.A[(e, d)])]
                     + [(("u", i), None, None, None) for i in range(1, n + 1)]
                     + [(("c", u), None, None, None) for u in range(1, k)]
-                    + [(("z", i), None, None, None) for i in range(1, n + 1)]
+                    + [(("z", i), None, None, None) for i in range(1, n + 2)]
                     + [(("zero", i), 0, 0, IDENTITY) for i in range(1, n + 1)])
         def on_layout(d):       # fixed by the protocol: key and zero constants are public
             return ([(("key", d), True)]
                     + [(("u", i), False) for i in range(1, n + 1)]
                     + [(("c", u), False) for u in range(1, k)]
-                    + [(("z", i), False) for i in range(1, n + 1)]
+                    + [(("z", i), False) for i in range(1, n + 2)]
                     + [(("zero", i), True) for i in range(1, n + 1)])
         def public_const(d):
             return lambda nm: self.A[(e, d)] if nm[0] == "key" else IDENTITY
         dealings, shares = self.run_dealings(old, old, spec, "ON", layout_fn=on_layout, force_fn=public_const)
         Qd = sorted(dealings)
         # GJKR phase 2 for the new tags: Feldman commitments of the tag sharings
-        newtags = [(e + E, i) for i in range(1, n + 1)]
+        newtags = [(e + E, i) for i in range(1, n + 1)] + [("tau", e + 1)]   # + tau^C of the next period
+        nz = self.nz
         zoff = 1 + n + (k - 1)
         for d in Qd:
             A_, _ = dealings[d].secret
             with mt.own(old.label, d):
-                F = [[gexp(A_[zoff + i][c]) for c in range(t)] for i in range(n)]
+                F = [[gexp(A_[zoff + i][c]) for c in range(t)] for i in range(nz)]
                 if ("feld", "bad") in old.m[d].cheat:      # fault injection
                     F[0][1] = F[0][1] * G
                 if ("feld", "short") in old.m[d].cheat:    # fault injection: malformed post
                     F.pop()
             dealings[d].F = F
-            mt.post(old.label, d, n * t * EB, "feldman")
+            mt.post(old.label, d, nz * t * EB, "feldman")
         feld_malformed = set()
         with mt.public(old.label):
             for d in Qd:
                 F = dealings[d].F
-                if not (isinstance(F, list) and len(F) == n
+                if not (isinstance(F, list) and len(F) == nz
                         and all(isinstance(Fi, list) and len(Fi) == t and all(is_elem(x) for x in Fi) for Fi in F)):
                     feld_malformed.add(d)
-                    dealings[d].F = [[IDENTITY] * t for _ in range(n)]   # replaced below
+                    dealings[d].F = [[IDENTITY] * t for _ in range(nz)]   # replaced below
         for d in Qd:
             if d in feld_malformed:   # treated like a failed Feldman check
                 self.blame(old, d, "malformed:feld")
@@ -965,15 +970,15 @@ class RefreshRun:
             for d in Qd:
                 if d in feld_malformed:
                     continue
-                coef = coeffs_from(digest_elems(f"feld|{d}", [c for F in dealings[d].F for c in F]), n)
-                dealings[d].Fagg = [multiexp([dealings[d].F[i][c] for i in range(n)], coef) for c in range(t)]
+                coef = coeffs_from(digest_elems(f"feld|{d}", [c for F in dealings[d].F for c in F]), nz)
+                dealings[d].Fagg = [multiexp([dealings[d].F[i][c] for i in range(nz)], coef) for c in range(t)]
                 dealings[d].Fcoef = coef
         for d in Qd:
             if d in feld_malformed:
                 continue
             for j, mem in old.m.items():
                 with mt.own(old.label, j):
-                    sv = [shares[(d, j)][zoff + i][0] for i in range(n)]
+                    sv = [shares[(d, j)][zoff + i][0] for i in range(nz)]
                     ok = gexp(sum(map(mul, dealings[d].Fcoef, sv)) % P) == multiexp(dealings[d].Fagg, self.pw[j])
                     ok = HOOKS.get("feld", lambda s, d, j, sv, ok: ok)(self, d, j, sv, ok)
                 if not ok:
@@ -982,19 +987,19 @@ class RefreshRun:
                     # Feldman commitments. If one fails, the dealer is blamed and its tag secrets
                     # are reconstructed in public from t members' shares; its public
                     # contribution to Y is then g^{z}. Otherwise the complaint is rejected.
-                    bv = [shares[(d, j)][zoff + i][1] for i in range(n)]
-                    mt.post(old.label, j, n * 2 * SB, "complaint:feld")
+                    bv = [shares[(d, j)][zoff + i][1] for i in range(nz)]
+                    mt.post(old.label, j, nz * 2 * SB, "complaint:feld")
                     self.meter.events.append(("complaint", "feld", d, j))
-                    if not (isinstance(sv, list) and len(sv) == n and all(is_scalar(x) for x in sv)
-                            and isinstance(bv, list) and len(bv) == n and all(is_scalar(x) for x in bv)):
+                    if not (isinstance(sv, list) and len(sv) == nz and all(is_scalar(x) for x in sv)
+                            and isinstance(bv, list) and len(bv) == nz and all(is_scalar(x) for x in bv)):
                         self.blame(old, j, "malformed-complaint:feld")      # format rule
                         continue
                     with mt.public(old.label):
                         # the published shares must match the dealer's Pedersen commitments
                         pedersen_ok = all(ped(sv[i], bv[i]) == multiexp(dealings[d].C[zoff + i], self.pw[j])
-                                          for i in range(n))
+                                          for i in range(nz))
                         failing = pedersen_ok and any(gexp(sv[i]) != multiexp(dealings[d].F[i], self.pw[j])
-                                                      for i in range(n))
+                                                      for i in range(nz))
                     if not pedersen_ok:     # the complainer published shares it never received
                         self.meter.events.append(("complaint-rejected", "feld", d, j))
                         self.blame(old, j, "false-complaint:feld")
@@ -1015,7 +1020,7 @@ class RefreshRun:
             self.sum_dealt(old, dealings, shares, zoff + i, ("tag", tag), Qd)
         for i in range(1, n + 1):
             self.sum_dealt(old, dealings, shares, i, ("u", i), Qd)
-            self.sum_dealt(old, dealings, shares, 1 + n + k - 1 + n + i - 1, ("zero", i), Qd)
+            self.sum_dealt(old, dealings, shares, 1 + n + k - 1 + nz + i - 1, ("zero", i), Qd)
         for u in range(1, k):
             self.sum_dealt(old, dealings, shares, n + u, ("c", u), Qd)
         for d in Qd:   # each verified key sharing, as dealt
@@ -1114,8 +1119,15 @@ class RefreshRun:
                     if ped(a, rho) != self.A[(e + 1, i)]:
                         raise RuntimeError("private opening: fewer than t valid shares")
                 nm.key = (a, rho)
-        # step 4: proactive resharing of the tag layer of epochs e+1..e+E to C_{e+1}
+        # trapdoor: at the end of period e the escrows of period e-E+1 expire, and the
+        # committee opens its part tau^C of that period's trapdoor against its commitments
+        jx = e - E + 1
+        if ("tag", ("tau", jx)) in old.V:
+            self.tau_open[jx] = self.open_values(old, [("tag", ("tau", jx))], "TAU")[0]
+        # step 4: proactive resharing of the tag layer of epochs e+1..e+E to C_{e+1},
+        # together with tau^C of the periods whose trapdoor is not yet posted
         tags = [(ep, i) for ep in range(e + 1, e + E + 1) for i in range(1, n + 1)]
+        tags += [("tau", j) for j in range(e - E + 2, e + 2) if ("tag", ("tau", j)) in old.V]
         tr_layout = [(("tag", tg), False) for tg in tags]      # fixed by the protocol
         def tspec(d):
             sp = [(("tag", tg), old.m[d].sh[("tag", tg)][0], old.m[d].sh[("tag", tg)][1], None) for tg in tags]
@@ -1215,7 +1227,17 @@ class RefreshRun:
             ids = sorted(com.m)[:t]
             y = sum(l * com.m[j].sh[("tag", tg)][0] for l, j in zip(lagrange_at_zero(ids), ids)) % P
             ok_tags &= G ** y == self.Y[tg]
-        out = {"decrypts": ok_dec, "key_commitments": ok_A, "tag_layer": ok_tags}
+        # committee part of the trapdoor: every live tau^C reconstructs to its public
+        # T^C, and every opened tau^C matches it
+        ok_tau = True
+        for j in range(e - self.E + 1, e + 1):
+            if j < 1 or j in self.tau_open:
+                continue
+            ids = sorted(com.m)[:t]
+            v = sum(l * com.m[h].sh[("tag", ("tau", j))][0] for l, h in zip(lagrange_at_zero(ids), ids)) % P
+            ok_tau &= G ** v == self.Y[("tau", j)]
+        ok_tau &= all(G ** v == self.Y[("tau", j)] for j, v in self.tau_open.items())
+        out = {"decrypts": ok_dec, "key_commitments": ok_A, "tag_layer": ok_tags, "trapdoor_part": ok_tau}
         if old_keys is not None:
             out["expired_tags_absent"] = all(("tag", (e - 1, i)) not in m.sh
                                              for m in com.m.values() for i in range(1, n + 1))
@@ -1261,6 +1283,7 @@ def run_refresh_experiment(n, k, t, E, rng, refreshes=1, faults=None):
         "events": [list(map(str, ev)) for ev in mt.events],
         "blamed": sorted(str(b) for b in run.blamed.get(ol, set())),
         "R_e": sorted(run.R_e.get(ol, set())),
+        "tau_opened": sorted(run.tau_open),
     }
 
 

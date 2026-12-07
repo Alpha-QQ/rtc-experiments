@@ -39,14 +39,18 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     rF, bF = unit.get("fischlin_r", 16), unit.get("fischlin_b", 8)
     t_pair = unit.get("pairing") or 0.0
     out["fischlin_r"], out["fischlin_b"] = rF, bF
-    out["escrow_fischlin_s"] = rF * (6 * unit["exp"] + t_pair) + rF * 2 ** bF * unit.get("hash", 0.0)
-    out["escrow_fischlin_verify_s"] = 4 * t_pair + rF * (10 * unit["exp"] + t_pair + unit.get("hash", 0.0))  # 4 pairings for the re-randomised PS signature
+    # The proof is an OR with knowledge of the trapdoor tau_e (Section "Public
+    # tracing"): per repetition the prover simulates that branch (g^z T_e^-c, 2
+    # exponentiations) and the verifier recomputes it (2 exponentiations).
+    out["escrow_fischlin_s"] = rF * (8 * unit["exp"] + t_pair) + rF * 2 ** bF * unit.get("hash", 0.0)
+    out["escrow_fischlin_verify_s"] = 4 * t_pair + rF * (12 * unit["exp"] + t_pair + unit.get("hash", 0.0))  # 4 pairings for the re-randomised PS signature
     out["escrow_total_s"] = out["escrow_s"] + out["escrow_fischlin_s"]
     out["ct_components_bytes"] = (L + 3) * elem_b
-    # per repetition: challenge + responses for r, r', sk_P and the PS randomiser (5 scalars)
-    out["ct_proof_bytes"] = rF * 5 * scalar_b + 2 * elem_b  # + re-randomised PS signature
+    # per repetition: challenge + responses for r, r', sk_P and the PS randomiser (5 scalars),
+    # plus the challenge share and response of the trapdoor branch (2 scalars)
+    out["ct_proof_bytes"] = rF * 7 * scalar_b + 2 * elem_b  # + re-randomised PS signature
     out["escrow_verify_total_s"] = out["escrow_verify_s"] + out["escrow_fischlin_verify_s"]
-    out["ct_bytes"] += rF * 5 * scalar_b + 2 * elem_b  # r_F transcripts + re-randomised PS signature
+    out["ct_bytes"] += rF * 7 * scalar_b + 2 * elem_b  # r_F transcripts + re-randomised PS signature
     out["partdec_s"] = 5 * unit["exp"]
     out["partdec_verify_s"] = 6 * unit["exp"]
     out["combine_s"] = k * unit["multiexp_per_elem"] + 2 * unit["exp"]
@@ -60,14 +64,17 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     # for a and for b and one sharing of its local product: 3 sharings per
     # triple), and the online step opens d = u-a and e = v-b (2 scalars).
     mults = 3 * n
-    l_secrets = L    # tag sharings moved to C_{e+1}: n(E-1) still in use + n new tags of epoch e+E
+    # tag sharings moved to C_{e+1}: n(E-1) still in use + n new tags of epoch e+E,
+    # and the committee parts tau^C of the trapdoors not yet posted: E-1 + the new one
+    l_secrets = L + epochs
     # sharings each party deals: 3 per triple (preprocessing), 1 for its own key
     # (unscale), 1 per tag secret moved, n for the new tags of epoch e+E (GJKR),
     # n random masks u for the n inversions, k-1 random coefficients of f_{e+1},
     # and n Pedersen sharings of (0, 0) that re-randomise each new key's sharing
     # before its private opening (the key commitment A_{e+1,i'} is derived from
     # the Pedersen commitments of the key's sharing, so no extra blinding sharing)
-    deal_count = 3 * mults + 1 + l_secrets + 3 * n + (k - 1)
+    # (+1: the GJKR sharing of tau^C of the next period)
+    deal_count = 3 * mults + 1 + l_secrets + 3 * n + 1 + (k - 1)
     # Pedersen VSS: each of the n recipients receives its share s_i AND its
     # blinding share rho_i (2 scalars), plus t_z public commitments.
     per_sharing_bytes = 2 * n * scalar_b + t_z * elem_b
@@ -88,10 +95,11 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     out["refresh_mult_proof_bytes_per_member"] = mults * mproof_b
     # openings: d, f per multiplication and one per inversion (share + randomness),
     # and the private opening of each new key's re-randomised sharing (2 scalars)
-    out["refresh_open_bytes_per_member"] = (2 * mults + n) * 2 * scalar_b + n * 2 * scalar_b
+    # and the opening of tau^C of the period whose escrows expire (share + randomness)
+    out["refresh_open_bytes_per_member"] = (2 * mults + n) * 2 * scalar_b + n * 2 * scalar_b + 2 * scalar_b
     # GJKR second phase for the n new tag secrets: each dealer also publishes
     # t_z Feldman commitments per new tag sharing (public value extraction)
-    out["refresh_gjkr_extract_bytes_per_member"] = n * t_z * elem_b
+    out["refresh_gjkr_extract_bytes_per_member"] = (n + 1) * t_z * elem_b   # + tau^C of the next period
     out["refresh_comm_bytes_per_member"] = (deal_count * per_sharing_bytes + out["refresh_open_bytes_per_member"]
                                             + out["refresh_mult_proof_bytes_per_member"]
                                             + out["refresh_gjkr_extract_bytes_per_member"])
@@ -131,9 +139,12 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     # first traitor: test-epoch search (E estimates) and the run's final re-estimate of p0
     out["trace_fast_first_calls"] = calls_fast + (epochs + 1) * T1
     out["trace_fast_first_s"] = (calls_fast + (epochs + 1) * T1) * per_call_s
+    # against decoders that check proofs every test escrow also carries a Fischlin
+    # proof made with the trapdoor (costed as the escrow proof)
+    out["trace_fast_first_s_proofs"] = (calls_fast + (epochs + 1) * T1) * (per_call_s + out["escrow_fischlin_s"])
     # full tracer (Theorem 4): estimate all L+1 hybrids to precision
-    # eps/(8 c_max); c_max = t_z-1 covers single-epoch decoders,
-    # c_max = epochs*(t_z-1) covers every decoder of the era.
+    # eps/(8 c_max); c_max = t_z-1 covers decoders built from keys of one epoch
+    # (Theorem 4(ii)), c_max = epochs*(t_z-1) covers every decoder.
     for tag, cmax in (("single", t_z - 1), ("any", epochs * (t_z - 1))):
         d_full = delta_log2 - math.log2(1 + 4 * L * cmax / eps)
         Tf = hoeffding_trials(eps / (8 * cmax), L + 1 + epochs, d_full)

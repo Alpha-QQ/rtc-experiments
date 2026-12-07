@@ -2,7 +2,7 @@
 import random
 
 from .group import G, ORDER, rand_scalar
-from .protocol import Params, Era, CoalitionDecoder, FramingDecoder, trace
+from .protocol import Params, Era, CoalitionDecoder, ProofCheckingDecoder, FramingDecoder, trace
 
 
 def correctness(era: Era, rng, trials=5) -> dict:
@@ -117,6 +117,31 @@ def tracing_campaign(era: Era, rng, runs: int, eps_list, cap, eps0_factor=1.0) -
     return {"summary": summ, "runs": out}
 
 
+def checking_campaign(era: Era, rng, runs: int, cap) -> dict:
+    """Single-epoch decoders that check escrow proofs (eps = 1). Each is traced
+    twice: by the tracer whose test escrows carry trapdoor proofs, and, as a
+    control, by the tracer without proofs, which the decoder rejects."""
+    p = era.p
+    out = []
+    for _ in range(runs):
+        e = era.epoch
+        pool = sorted(i for (ee, i) in era.keys if ee == e)
+        S = {e: set(rng.sample(pool, rng.randint(p.k, p.t_z - 1)))}
+        dec = ProofCheckingDecoder(era, S, random.Random(rng.random()), eps=1.0)
+        row = {"coalition": len(S[e])}
+        for tag, wp in (("with_proofs", True), ("without_proofs", False)):
+            accused, calls, _ = trace(era, dec, 1.0, rng, cap_trials=cap, with_proofs=wp)
+            row[tag] = {"accused": len(accused), "honest_accused": sum(1 for (i, ee) in accused if i not in S.get(ee, set())),
+                        "calls": calls}
+        out.append(row)
+    summ = {tag: {"runs": len(out),
+                  "caught_at_least_one": sum(1 for o in out if o[tag]["accused"] > 0),
+                  "honest_accused": sum(o[tag]["honest_accused"] for o in out),
+                  "mean_accused": sum(o[tag]["accused"] for o in out) / max(len(out), 1)}
+            for tag in ("with_proofs", "without_proofs")}
+    return {"summary": summ, "runs": out}
+
+
 def framing_demo(era: Era, rng, cap) -> dict:
     """Proposition 2: with c_e >= t_Z the coalition frames an honest member of
     the next epoch."""
@@ -154,6 +179,21 @@ def run_functional(cfg: dict, seed: int):
     out["tracing"] = tracing_campaign(era, rng, cfg["trace_runs"], cfg["trace_eps"], cfg["trace_cap"])
     out["tracing_half_eps0"] = tracing_campaign(era, rng, cfg.get("trace_runs_half", 0), cfg["trace_eps"],
                                                 cfg["trace_cap"], eps0_factor=0.5)
+    out["tracing_checking"] = checking_campaign(era, rng, cfg.get("trace_runs_checking", 0), cfg["trace_cap"])
+    # a valid escrow is served; once its period's escrows expire the arbiter posts
+    # tau, and a copy with a re-randomised component and a proof made with that tau
+    # verifies but is refused, because its validity has ended
+    ct_ok, _ = era.escrow(G ** rand_scalar(rng))
+    served_before = era.request_ok(ct_ok)
+    era.expire(ct_ok["created"])
+    forged = dict(ct_ok, c=dict(ct_ok["c"]))
+    lt0 = sorted(forged["c"])[0]
+    forged["c"][lt0] = G ** rand_scalar(rng)
+    forged["proof"] = era.prove_with_trapdoor(forged, era.released[forged["created"]])
+    out["expiry_rule"] = {"valid_served": served_before,
+                          "trapdoor_copy_verifies": era.verify_escrow(forged),
+                          "trapdoor_copy_served": era.request_ok(forged)}
+    del era.released[ct_ok["created"]]   # the remaining demos run before expiry
     if era.epoch < p.epochs:
         out["framing_P2"] = framing_demo(era, rng, cfg["trace_cap"])
     out["mpc_ops"] = dict(era.mpc.ops)
