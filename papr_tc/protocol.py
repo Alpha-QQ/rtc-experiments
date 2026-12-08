@@ -64,17 +64,20 @@ class Era:
         self.commit = {}    # (e, i) -> Pedersen commitment g^a h^rho (public)
         self.poly = {}      # e -> coefficients (inside the ideal functionality)
         self.epoch = 0
-        # Per-period tracing trapdoor tau_e = tau_e^A + tau_e^C (arbiter part + committee
-        # part, the latter shared and opened in refresh_run.py; here one value): T_e = g^tau_e is
-        # public before period e starts, and tau_e is posted only when every escrow
-        # created in period e has expired (the prototype has one epoch per period).
-        # Escrow proofs are "R_esc OR knowledge of tau_e"; requests are served only
-        # for escrows that have not expired, so a proof made with a posted tau_e
-        # is never served.
+        # Per-period tracing trapdoor tau_e = (tau_e^A, tau_e^C): the arbiter's part and
+        # the committee's part (the latter shared and opened in refresh_run.py; here
+        # one value). T_e = (g^tau_e^A, g^tau_e^C) is public before period e starts,
+        # and both parts are posted only when every escrow created in period e has
+        # expired (the prototype has one epoch per period). Escrow proofs are
+        # "R_esc OR knowledge of both tau_e^A and tau_e^C": knowing only their sum,
+        # as a party that posts its part after the other can arrange, gives no proof.
+        # Requests are served only for escrows that have not expired, so a proof
+        # made with posted parts is never served.
         self.tau, self.T = {}, {}
         for e in range(1, params.epochs + 1):
-            self.tau[e] = rand_scalar(self.rng)
-            self.T[e] = G ** self.tau[e]
+            ta, tc = rand_scalar(self.rng), rand_scalar(self.rng)
+            self.tau[e] = (ta, tc)
+            self.T[e] = (G ** ta, G ** tc)
         self.released = {}   # e -> tau_e, posted when the escrows created in period e expire
 
     # ------------------------------------------------------------------ keys
@@ -143,39 +146,41 @@ class Era:
         return batch(self.Y, ct)
 
     # Escrow proof: CDS OR-composition of the escrow relation (batched
-    # components, C_0, C_R) and knowledge of tau_e for T_e, e = creation epoch.
+    # components, C_0, C_R) and knowledge of both parts of tau_e for
+    # T_e = (T_e^A, T_e^C), e = creation epoch (AND of two Schnorr proofs).
     # The prototype uses Fiat-Shamir for the escrow proof (the paper's Fischlin
     # version is costed analytically in costs.py); the challenge is split as
     # ch = c1 + c2 mod p between the two branches.
-    def _or_hash(self, ct, C, B, T1, T2, T3, A):
-        return hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], ct["created"],
-                              self.T[ct["created"]], T1, T2, T3, A)
+    def _or_hash(self, ct, C, B, T1, T2, T3, AA, AC):
+        return or_hash(self.T, ct, C, B, T1, T2, T3, AA, AC)
 
     def _prove_escrow(self, ct, r, r2):
         """Real branch with witness (r, r'); the trapdoor branch is simulated."""
         C, B = self._batch(ct)
-        T = self.T[ct["created"]]
+        TA, TC = self.T[ct["created"]]
         w1, w2 = rand_scalar(self.rng), rand_scalar(self.rng)
         T1, T2, T3 = B ** w1, G ** w2, G ** w1
-        c2, z3 = rand_scalar(self.rng), rand_scalar(self.rng)
-        A = (G ** z3) / (T ** c2)
-        ch = self._or_hash(ct, C, B, T1, T2, T3, A)
+        c2, zA, zC = rand_scalar(self.rng), rand_scalar(self.rng), rand_scalar(self.rng)
+        AA, AC = (G ** zA) / (TA ** c2), (G ** zC) / (TC ** c2)
+        ch = self._or_hash(ct, C, B, T1, T2, T3, AA, AC)
         c1 = (ch - c2) % ORDER
-        return (c1, (w1 + c1 * r) % ORDER, (w2 + c1 * r2) % ORDER, c2, z3)
+        return (c1, (w1 + c1 * r) % ORDER, (w2 + c1 * r2) % ORDER, c2, zA, zC)
 
     def prove_with_trapdoor(self, ct, tau):
-        """Proof from tau_e alone (used by the tracer once tau_e is released);
+        """Proof from tau_e = (tau_e^A, tau_e^C) alone (used by the tracer once both
+        parts are posted);
         the escrow branch is simulated, so the components may be arbitrary."""
         C, B = self._batch(ct)
         c1, z1, z2 = rand_scalar(self.rng), rand_scalar(self.rng), rand_scalar(self.rng)
         T1 = (B ** z1) / (C ** c1)
         T2 = (G ** z2) / (ct["C_R"] ** c1)
         T3 = (G ** z1) / (ct["C_0"] ** c1)
-        w = rand_scalar(self.rng)
-        A = G ** w
-        ch = self._or_hash(ct, C, B, T1, T2, T3, A)
+        ta, tc = tau
+        wA, wC = rand_scalar(self.rng), rand_scalar(self.rng)
+        AA, AC = G ** wA, G ** wC
+        ch = self._or_hash(ct, C, B, T1, T2, T3, AA, AC)
         c2 = (ch - c1) % ORDER
-        return (c1, z1, z2, c2, (w + c2 * tau) % ORDER)
+        return (c1, z1, z2, c2, (wA + c2 * ta) % ORDER, (wC + c2 * tc) % ORDER)
 
     def verify_escrow(self, ct) -> bool:
         return verify_escrow_public(self.Y, self.T, ct)
@@ -227,14 +232,19 @@ def verify_escrow_public(Y, T, ct) -> bool:
     C, B = batch(Y, ct)
     if B == IDENTITY or ct["C_R"] == IDENTITY or ct["C_0"] == IDENTITY:
         return False                     # degenerate statements are rejected
-    c1, z1, z2, c2, z3 = ct["proof"]
+    c1, z1, z2, c2, zA, zC = ct["proof"]
+    TA, TC = T[ct["created"]]
     T1 = (B ** z1) / (C ** c1)
     T2 = (G ** z2) / (ct["C_R"] ** c1)
     T3 = (G ** z1) / (ct["C_0"] ** c1)
-    A = (G ** z3) / (T[ct["created"]] ** c2)
-    ch = hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], ct["created"],
-                        T[ct["created"]], T1, T2, T3, A)
-    return (c1 + c2) % ORDER == ch
+    AA, AC = (G ** zA) / (TA ** c2), (G ** zC) / (TC ** c2)
+    return (c1 + c2) % ORDER == or_hash(T, ct, C, B, T1, T2, T3, AA, AC)
+
+
+def or_hash(T, ct, C, B, T1, T2, T3, AA, AC):
+    TA, TC = T[ct["created"]]
+    return hash_to_scalar("escrow", C, B, ct["C_0"], ct["C_R"], ct["C_M"], ct["created"],
+                          TA, TC, T1, T2, T3, AA, AC)
 
 
 # ======================================================================
@@ -327,9 +337,9 @@ def trace(era: Era, decoder, eps: float, rng, delta_log2=-40, max_traitors=None,
     delta_log2 is the FINAL framing budget; the per-estimate error is reduced
     by the factor (1 + 4L/gamma) of Theorem G4.
     Test escrows carry C_M = pk_P K for a random identity and, if with_proofs,
-    an escrow proof made with the trapdoor tau_e of their creation period e; the
-    tracer runs once the escrows of period e have expired and tau_e is posted (in
-    the prototype it reads tau_e from the arbiter's table). with_proofs=False gives the old
+    an escrow proof made with both parts of the trapdoor tau_e of their creation
+    period e; the tracer runs once the escrows of period e have expired and both
+    parts are posted (in the prototype it reads them from the arbiter's table). with_proofs=False gives the old
     tracer, which passes no proof (control runs).
     Returns (accused set of (member, epoch), decoder calls, info)."""
     gamma = eps / 4

@@ -404,7 +404,7 @@ def paper_numbers(res):
         pn["checking_honest_accusations"] = c["with_proofs"]["honest_accused"] + c["without_proofs"]["honest_accused"]
     if "expiry_rule" in f:
         rr = f["expiry_rule"]
-        pn["expiry_rule_ok"] = rr["valid_served"] and rr["trapdoor_copy_verifies"] and not rr["trapdoor_copy_served"]
+        pn["expiry_rule_ok"] = rr["valid_served"] and rr["trapdoor_copy_verifies"] and not rr["trapdoor_copy_served"] and rr.get("rogue_sum_rejected", False)
     pn.update(cost_numbers(res))
     pn.update(e1_numbers(res))
     e5 = res.get("E5_refresh")

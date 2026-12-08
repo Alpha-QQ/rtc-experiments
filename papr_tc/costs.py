@@ -39,18 +39,18 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     rF, bF = unit.get("fischlin_r", 16), unit.get("fischlin_b", 8)
     t_pair = unit.get("pairing") or 0.0
     out["fischlin_r"], out["fischlin_b"] = rF, bF
-    # The proof is an OR with knowledge of the trapdoor tau_e (Section "Public
-    # tracing"): per repetition the prover simulates that branch (g^z T_e^-c, 2
-    # exponentiations) and the verifier recomputes it (2 exponentiations).
-    out["escrow_fischlin_s"] = rF * (8 * unit["exp"] + t_pair) + rF * 2 ** bF * unit.get("hash", 0.0)
-    out["escrow_fischlin_verify_s"] = 4 * t_pair + rF * (12 * unit["exp"] + t_pair + unit.get("hash", 0.0))  # 4 pairings for the re-randomised PS signature
+    # The proof is an OR with knowledge of both parts of the trapdoor tau_e (Section
+    # "Escrow"): per repetition the prover simulates that branch (g^z T^-c for T^A and
+    # T^C, 4 exponentiations) and the verifier recomputes it (4 exponentiations).
+    out["escrow_fischlin_s"] = rF * (10 * unit["exp"] + t_pair) + rF * 2 ** bF * unit.get("hash", 0.0)
+    out["escrow_fischlin_verify_s"] = 4 * t_pair + rF * (14 * unit["exp"] + t_pair + unit.get("hash", 0.0))  # 4 pairings for the re-randomised PS signature
     out["escrow_total_s"] = out["escrow_s"] + out["escrow_fischlin_s"]
     out["ct_components_bytes"] = (L + 3) * elem_b
     # per repetition: challenge + responses for r, r', sk_P and the PS randomiser (5 scalars),
-    # plus the challenge share and response of the trapdoor branch (2 scalars)
-    out["ct_proof_bytes"] = rF * 7 * scalar_b + 2 * elem_b  # + re-randomised PS signature
+    # plus the challenge share and the two responses of the trapdoor branch (3 scalars)
+    out["ct_proof_bytes"] = rF * 8 * scalar_b + 2 * elem_b  # + re-randomised PS signature
     out["escrow_verify_total_s"] = out["escrow_verify_s"] + out["escrow_fischlin_verify_s"]
-    out["ct_bytes"] += rF * 7 * scalar_b + 2 * elem_b  # r_F transcripts + re-randomised PS signature
+    out["ct_bytes"] += rF * 8 * scalar_b + 2 * elem_b  # r_F transcripts + re-randomised PS signature
     out["partdec_s"] = 5 * unit["exp"]
     out["partdec_verify_s"] = 6 * unit["exp"]
     out["combine_s"] = k * unit["multiexp_per_elem"] + 2 * unit["exp"]
@@ -65,8 +65,9 @@ def sizes_and_costs(n, k, t_z, epochs, elem_b, scalar_b, unit, eps=0.5, delta_lo
     # triple), and the online step opens d = u-a and e = v-b (2 scalars).
     mults = 3 * n
     # tag sharings moved to C_{e+1}: n(E-1) still in use + n new tags of epoch e+E,
-    # and the committee parts tau^C of the trapdoors not yet posted: E-1 + the new one
-    l_secrets = L + epochs
+    # and the committee parts tau^C of the trapdoors not yet posted: E (one of them
+    # is opened in the first round of the next period) + the new one
+    l_secrets = L + epochs + 1
     # sharings each party deals: 3 per triple (preprocessing), 1 for its own key
     # (unscale), 1 per tag secret moved, n for the new tags of epoch e+E (GJKR),
     # n random masks u for the n inversions, k-1 random coefficients of f_{e+1},

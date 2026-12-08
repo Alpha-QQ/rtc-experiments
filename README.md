@@ -4,6 +4,24 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
+## Version 2026-12-07b
+
+- The trapdoor of period j is the pair (tau_j^A, tau_j^C) with public
+  (T_j^A, T_j^C), and the trapdoor branch of the escrow proof proves knowledge
+  of both discrete logarithms (AND of two Schnorr proofs). Knowing only their
+  sum gives no proof, so a part posted after the other cannot cancel it. E2
+  `expiry_rule.rogue_sum_rejected` checks that proofs which split the sum in
+  any way are rejected; `expiry_rule_ok` now includes it.
+- tau_j^C is opened in the first round of period j+E, after the escrows of
+  period j have expired, by the committee in charge then; until then it moves
+  with the tag layer (E+1 sharings per refresh in steady state).
+- The prototype deals tau^C of the next period in the GJKR round of the
+  refresh; the protocol runs it separately, so that a repeated refresh run
+  does not change it. The costs are the same.
+- Cost model: one more response scalar per repetition of the escrow proof,
+  2 more exponentiations per repetition to prove and to verify.
+  The escrow proof and the refresh changed, so the full run must be repeated.
+
 ## Version 2026-12-07
 
 - The tracing trapdoor of period j is tau_j = tau_j^A + tau_j^C: the arbiter

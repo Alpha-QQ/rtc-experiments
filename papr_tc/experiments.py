@@ -194,6 +194,23 @@ def run_functional(cfg: dict, seed: int):
                           "trapdoor_copy_verifies": era.verify_escrow(forged),
                           "trapdoor_copy_served": era.request_ok(forged)}
     del era.released[ct_ok["created"]]   # the remaining demos run before expiry
+    # rogue part: a party that posts its part after the other, T^C = g^t / T^A, knows
+    # only the sum t of the two discrete logarithms; a proof that splits t between the
+    # two parts in any way is rejected, because the trapdoor branch needs both
+    per = ct_ok["created"]
+    saved = era.T[per]
+    t = rand_scalar(rng)
+    era.T[per] = (saved[0], (G ** t) / saved[0])
+    tries = [(t, 0), (0, t), (rand_scalar(rng), None)]
+    rejected = []
+    for ta, tc in tries:
+        tc = (t - ta) % ORDER if tc is None else tc
+        bad = dict(ct_ok, c=dict(ct_ok["c"]))
+        bad["c"][lt0] = G ** rand_scalar(rng)
+        bad["proof"] = era.prove_with_trapdoor(bad, (ta, tc))
+        rejected.append(not era.verify_escrow(bad))
+    era.T[per] = saved
+    out["expiry_rule"]["rogue_sum_rejected"] = all(rejected)
     if era.epoch < p.epochs:
         out["framing_P2"] = framing_demo(era, rng, cfg["trace_cap"])
     out["mpc_ops"] = dict(era.mpc.ops)

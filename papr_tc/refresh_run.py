@@ -1119,15 +1119,16 @@ class RefreshRun:
                     if ped(a, rho) != self.A[(e + 1, i)]:
                         raise RuntimeError("private opening: fewer than t valid shares")
                 nm.key = (a, rho)
-        # trapdoor: at the end of period e the escrows of period e-E+1 expire, and the
-        # committee opens its part tau^C of that period's trapdoor against its commitments
-        jx = e - E + 1
+        # trapdoor: the escrows of period e-E expired at the end of period e-1; in the
+        # first round of period e the committee in charge opens its part tau^C of that
+        # period's trapdoor against its commitments
+        jx = e - E
         if ("tag", ("tau", jx)) in old.V:
             self.tau_open[jx] = self.open_values(old, [("tag", ("tau", jx))], "TAU")[0]
         # step 4: proactive resharing of the tag layer of epochs e+1..e+E to C_{e+1},
         # together with tau^C of the periods whose trapdoor is not yet posted
         tags = [(ep, i) for ep in range(e + 1, e + E + 1) for i in range(1, n + 1)]
-        tags += [("tau", j) for j in range(e - E + 2, e + 2) if ("tag", ("tau", j)) in old.V]
+        tags += [("tau", j) for j in range(e - E + 1, e + 2) if ("tag", ("tau", j)) in old.V]
         tr_layout = [(("tag", tg), False) for tg in tags]      # fixed by the protocol
         def tspec(d):
             sp = [(("tag", tg), old.m[d].sh[("tag", tg)][0], old.m[d].sh[("tag", tg)][1], None) for tg in tags]

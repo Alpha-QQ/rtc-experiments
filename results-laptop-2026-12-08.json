@@ -1,0 +1,2610 @@
+{
+  "profile": "paper",
+  "config": {
+    "seed": 2026,
+    "machine_label": "an Intel Core i7-12700H",
+    "population_N": 100000,
+    "rhos": [
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.35,
+      0.4
+    ],
+    "main_n": 100,
+    "main_k_R2": 40,
+    "main_t_z": 50,
+    "target_log2": -40,
+    "off_frac": 0.05,
+    "min_committee_rhos": [
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3
+    ],
+    "functional": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "epochs": 3,
+      "trace_runs": 20,
+      "trace_runs_half": 10,
+      "trace_runs_checking": 10,
+      "trace_eps": [
+        1.0,
+        0.5
+      ],
+      "trace_cap": 600
+    },
+    "protocol_timing_reps": 10,
+    "cost_points": [
+      [
+        25,
+        10,
+        13
+      ],
+      [
+        50,
+        20,
+        25
+      ],
+      [
+        100,
+        40,
+        50
+      ],
+      [
+        200,
+        80,
+        100
+      ],
+      [
+        400,
+        160,
+        200
+      ]
+    ],
+    "epochs": 4,
+    "trace_eps": 0.5,
+    "trace_delta_log2": -40,
+    "bench_reps": 400,
+    "bench_msm_size": 400,
+    "escrow_timing_letters": 400,
+    "escrow_timing_reps": 5,
+    "refresh_E": 4,
+    "refresh_points": [
+      [
+        25,
+        10,
+        13
+      ],
+      [
+        50,
+        20,
+        25
+      ],
+      [
+        100,
+        40,
+        50
+      ]
+    ],
+    "refresh_rollover": {
+      "n": 25,
+      "k": 10,
+      "t_z": 13,
+      "E": 4,
+      "refreshes": 5
+    },
+    "refresh_faults": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "E": 2
+    }
+  },
+  "backend": "bls12-381-g1 (arkworks)",
+  "machine_label": "an Intel Core i7-12700H",
+  "python": "3.12.10",
+  "E4_unit_costs": {
+    "hash": 4.61199990240857e-07,
+    "hash_std": 8.591876873333527e-09,
+    "pairing": 0.0008192075023544021,
+    "pairing_std": 3.2603559135802355e-05,
+    "backend": "bls12-381-g1 (arkworks)",
+    "element_bytes": 48,
+    "scalar_bytes": 32,
+    "exp": 0.00012278050009626896,
+    "exp_std": 1.4112889488603024e-05,
+    "multiexp_size": 400,
+    "multiexp_per_elem": 2.3242775023391003e-05,
+    "multiexp_per_elem_std": 1.8892222816747756e-07,
+    "scalar_mul": 2.9490000451914966e-07,
+    "scalar_mul_std": 8.987021521200025e-09
+  },
+  "E4_escrow_at_size": {
+    "letters": 400,
+    "escrow_mean_s": 0.0767302600084804,
+    "escrow_std_s": 0.003761008313644567,
+    "verify_mean_s": 0.019825179991312326,
+    "verify_std_s": 0.001086084247703756
+  },
+  "E1_bounds": [
+    {
+      "rho": 0.05,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -127.96726410444612,
+        "liveness_fail": -103.06835232711438
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -103.06835232711438,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -107.07444997993247,
+        "frame_risk": -103.06835232711438,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -83.91089024806521,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -107.07444997993247,
+        "frame_risk": -103.06835232711438,
+        "traceable_window": -83.91089271526424
+      }
+    },
+    {
+      "rho": 0.1,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -80.51997116548466,
+        "liveness_fail": -62.10548622754855
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -62.10548622754855,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -65.03173431204908,
+        "frame_risk": -62.10548622754855,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -48.34094113457809,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -65.03173431204908,
+        "frame_risk": -62.10548622754855,
+        "traceable_window": -48.341044803645794
+      }
+    },
+    {
+      "rho": 0.15,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -54.565788022762064,
+        "liveness_fail": -40.137646579143464
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -40.137646579143464,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -42.40037498706655,
+        "frame_risk": -40.137646579143464,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -29.6838421504869,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -42.40037498706655,
+        "frame_risk": -40.137646579143464,
+        "traceable_window": -29.684871163127493
+      }
+    },
+    {
+      "rho": 0.2,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -37.53288843617097,
+        "liveness_fail": -26.084490127582956
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -26.084490127582956,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -27.851776741285317,
+        "frame_risk": -26.084490127582956,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -18.098003346218523,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -27.851776741285317,
+        "frame_risk": -26.084490127582956,
+        "traceable_window": -18.103703152316573
+      }
+    },
+    {
+      "rho": 0.25,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -25.509476396612257,
+        "liveness_fail": -16.497761180745666
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -16.497761180745666,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -17.860733708448787,
+        "frame_risk": -16.497761180745666,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -10.516954787100461,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -17.860733708448787,
+        "frame_risk": -16.497761180745666,
+        "traceable_window": -10.539981592240533
+      }
+    },
+    {
+      "rho": 0.3,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -16.77119134186956,
+        "liveness_fail": -9.854925733718217
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -9.854925733718217,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -10.871620908175734,
+        "frame_risk": -9.854925733718217,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -5.577873763449161,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -10.871620908175734,
+        "frame_risk": -9.854925733718217,
+        "traceable_window": -5.654275361266194
+      }
+    },
+    {
+      "rho": 0.35,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -10.412653705171191,
+        "liveness_fail": -5.348431076955099
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -5.348431076955099,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -6.061702249292905,
+        "frame_risk": -5.348431076955099,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -2.537029381150237,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -6.061702249292905,
+        "frame_risk": -5.348431076955099,
+        "traceable_window": -2.758748442414009
+      }
+    },
+    {
+      "rho": 0.4,
+      "n_off": 5,
+      "PAPR": {
+        "privacy_fail": -5.902548235697705,
+        "liveness_fail": -2.483716644436022
+      },
+      "R1": {
+        "privacy_fail_R_corrupt": -2.483716644436022,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -2.9326689489307176,
+        "frame_risk": -2.483716644436022,
+        "traceable_window": -Infinity
+      },
+      "R2": {
+        "privacy_fail_R_corrupt": -0.8944585779545661,
+        "privacy_fail_R_honest": -Infinity,
+        "liveness_fail": -2.9326689489307176,
+        "frame_risk": -2.483716644436022,
+        "traceable_window": -1.4772780824967637
+      }
+    }
+  ],
+  "E1_min_committee": [
+    {
+      "rho": 0.1,
+      "ours_n": 57,
+      "papr_n": 64
+    },
+    {
+      "rho": 0.15,
+      "ours_n": 93,
+      "papr_n": 96
+    },
+    {
+      "rho": 0.2,
+      "ours_n": 153,
+      "papr_n": 154
+    },
+    {
+      "rho": 0.25,
+      "ours_n": 257,
+      "papr_n": 266
+    },
+    {
+      "rho": 0.3,
+      "ours_n": 491,
+      "papr_n": 494
+    }
+  ],
+  "E2_functional": {
+    "params": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "epochs": 3,
+      "trace_runs": 20,
+      "trace_runs_half": 10,
+      "trace_runs_checking": 10,
+      "trace_eps": [
+        1.0,
+        0.5
+      ],
+      "trace_cap": 600
+    },
+    "correctness_epoch1": {
+      "trials": 5,
+      "recovered": 5
+    },
+    "old_coalition": {
+      "coalition_size": 3,
+      "old_epoch": 1,
+      "current_epoch": 2,
+      "opens_old_escrow": true,
+      "old_components_in_new_escrow": false,
+      "opens_new_escrow": false
+    },
+    "full_state_coalition": {
+      "coalition_size": 5,
+      "opens_new_escrow": true
+    },
+    "correctness_epoch2": {
+      "trials": 5,
+      "recovered": 5
+    },
+    "stale_keys": {
+      "revoked_member": 1,
+      "has_epoch_key": false,
+      "old_letter_in_new_escrow": false,
+      "stale_share_decrypts": false
+    },
+    "tracing": {
+      "summary": {
+        "single": {
+          "runs": 10,
+          "caught_at_least_one": 10,
+          "honest_accused": 0,
+          "mean_accused": 1.0,
+          "mean_calls": 6420.0,
+          "format_epoch_counts": {
+            "1": 10
+          },
+          "mean_accused_by_format_epoch": {
+            "1": 1.0
+          }
+        },
+        "mixed": {
+          "runs": 10,
+          "caught_at_least_one": 9,
+          "honest_accused": 0,
+          "mean_accused": 1.3,
+          "mean_calls": 7920.0,
+          "format_epoch_counts": {
+            "1": 5,
+            "2": 5
+          },
+          "mean_accused_by_format_epoch": {
+            "1": 1.6,
+            "2": 1.0
+          }
+        }
+      },
+      "runs": [
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 3,
+            "2": 4
+          },
+          "accused": 0,
+          "honest_accused": 0,
+          "calls": 5400,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 4,
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 4,
+            "2": 3
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 11400,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 3,
+            "2": 3
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 10800,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 4,
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 3,
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 3,
+            "2": 4
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 11400,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 3,
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 4,
+            "2": 4
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 1.0,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.5,
+          "coalition": {
+            "1": 3,
+            "2": 3
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 10200,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        }
+      ]
+    },
+    "tracing_half_eps0": {
+      "summary": {
+        "single": {
+          "runs": 5,
+          "caught_at_least_one": 5,
+          "honest_accused": 0,
+          "mean_accused": 1.4,
+          "mean_calls": 8400.0,
+          "format_epoch_counts": {
+            "1": 5
+          },
+          "mean_accused_by_format_epoch": {
+            "1": 1.4
+          }
+        },
+        "mixed": {
+          "runs": 5,
+          "caught_at_least_one": 4,
+          "honest_accused": 0,
+          "mean_accused": 1.4,
+          "mean_calls": 8760.0,
+          "format_epoch_counts": {
+            "1": 2,
+            "2": 3
+          },
+          "mean_accused_by_format_epoch": {
+            "1": 1.0,
+            "2": 1.6666666666666667
+          }
+        }
+      },
+      "runs": [
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 0.5,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.25,
+          "coalition": {
+            "1": 3,
+            "2": 3
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 11400,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 0.5,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.25,
+          "coalition": {
+            "1": 3,
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 0.5,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 10800,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.25,
+          "coalition": {
+            "1": 4,
+            "2": 4
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 10200,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 0.5,
+          "coalition": {
+            "2": 4
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 11400,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.25,
+          "coalition": {
+            "1": 4,
+            "2": 3
+          },
+          "accused": 0,
+          "honest_accused": 0,
+          "calls": 6000,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "single",
+          "eps": 1.0,
+          "eps0": 0.5,
+          "coalition": {
+            "2": 3
+          },
+          "accused": 1,
+          "honest_accused": 0,
+          "calls": 6600,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 1
+        },
+        {
+          "kind": "mixed",
+          "eps": 0.5,
+          "eps0": 0.25,
+          "coalition": {
+            "1": 3,
+            "2": 4
+          },
+          "accused": 2,
+          "honest_accused": 0,
+          "calls": 10200,
+          "T1": 600,
+          "T2": 600,
+          "format_epoch": 2
+        }
+      ]
+    },
+    "tracing_checking": {
+      "summary": {
+        "with_proofs": {
+          "runs": 10,
+          "caught_at_least_one": 10,
+          "honest_accused": 0,
+          "mean_accused": 1.0
+        },
+        "without_proofs": {
+          "runs": 10,
+          "caught_at_least_one": 0,
+          "honest_accused": 0,
+          "mean_accused": 0.0
+        }
+      },
+      "runs": [
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6600
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 3,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6000
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 3,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6600
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6600
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6000
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6600
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 3,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6000
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6000
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6600
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        },
+        {
+          "coalition": 4,
+          "with_proofs": {
+            "accused": 1,
+            "honest_accused": 0,
+            "calls": 6600
+          },
+          "without_proofs": {
+            "accused": 0,
+            "honest_accused": 0,
+            "calls": 1800
+          }
+        }
+      ]
+    },
+    "expiry_rule": {
+      "valid_served": true,
+      "trapdoor_copy_verifies": true,
+      "trapdoor_copy_served": false,
+      "rogue_sum_rejected": true
+    },
+    "framing_P2": {
+      "coalition_size": 5,
+      "victim": [
+        1,
+        3
+      ],
+      "victim_accused": true,
+      "accused": [
+        [
+          1,
+          3
+        ]
+      ]
+    },
+    "mpc_ops": {
+      "mul": 45,
+      "inv": 18,
+      "vss": 9,
+      "open": 18,
+      "L_reshare": 18
+    },
+    "timings": {
+      "escrow_s": {
+        "mean": 0.006007200002204627,
+        "std": 0.0001392694212019319
+      },
+      "escrow_verify_s": {
+        "mean": 0.0035321400035172703,
+        "std": 0.00014124760805307376
+      },
+      "partdec_s": {
+        "mean": 0.0005967600038275123,
+        "std": 5.4251426503770546e-05
+      },
+      "partdec_verify_s": {
+        "mean": 0.0007446699950378388,
+        "std": 5.356674137926287e-05
+      }
+    }
+  },
+  "E3_costs": [
+    {
+      "n": 25,
+      "k": 10,
+      "t_z": 13,
+      "epochs": 4,
+      "letters": 100,
+      "pk_bytes": 4896,
+      "ct_bytes": 9136,
+      "member_key_bytes": 64,
+      "commitments_per_epoch_bytes": 1200,
+      "L_layer_bytes_per_member_max": 3200,
+      "L_layer_bytes_per_member_refresh": 4000,
+      "escrow_s": 0.0174643082137045,
+      "escrow_verify_s": 0.004695136203692527,
+      "fischlin_r": 16,
+      "fischlin_b": 8,
+      "escrow_fischlin_s": 0.034641275213100016,
+      "escrow_fischlin_verify_s": 0.04389436126849614,
+      "escrow_total_s": 0.05210558342680452,
+      "ct_components_bytes": 4944,
+      "ct_proof_bytes": 4192,
+      "escrow_verify_total_s": 0.04858949747218867,
+      "partdec_s": 0.0006139025004813448,
+      "partdec_verify_s": 0.0007366830005776138,
+      "combine_s": 0.00047798875042644797,
+      "refresh_mults": 75,
+      "refresh_L_secrets": 105,
+      "refresh_preproc_bytes_per_member": 500400,
+      "refresh_mult_proof_bytes_per_member": 232800,
+      "refresh_open_bytes_per_member": 12864,
+      "refresh_gjkr_extract_bytes_per_member": 16224,
+      "refresh_comm_bytes_per_member": 1187072,
+      "recovery_p3_bytes_per_dealer_per_failed_member": 9600,
+      "recovery_p4_bytes_per_failed_dealer": 124800,
+      "recovery_verify_s_per_subshare_pair": 0.0006043121506081661,
+      "refresh_cpu_s_per_member_full_verify": 5.538290258570305,
+      "refresh_cpu_s_per_member_optimistic": 0.8567239647905808,
+      "trace_fast_format_search_calls": 88892,
+      "trace_fast_T1": 22223,
+      "trace_fast_T2": 88890,
+      "trace_fast_delta_est_log2": -51.64430696154558,
+      "trace_fast_calls_per_traitor": 355564,
+      "trace_fast_s_per_traitor": 4540.257876567897,
+      "trace_fast_first_calls": 466679,
+      "trace_fast_first_s": 5959.104424460377,
+      "trace_fast_first_s_proofs": 22125.460099634678,
+      "trace_full_single_calls": 78729108,
+      "trace_full_single_T": 778616,
+      "trace_full_single_delta_est_log2": -53.211848330955945,
+      "trace_full_single_s": 1005305.5222468097,
+      "trace_full_any_calls": 1299622259,
+      "trace_full_any_T": 12866667,
+      "trace_full_any_delta_est_log2": -55.16156515807877,
+      "trace_full_any_s": 16595100.17321133
+    },
+    {
+      "n": 50,
+      "k": 20,
+      "t_z": 25,
+      "epochs": 4,
+      "letters": 200,
+      "pk_bytes": 9696,
+      "ct_bytes": 13936,
+      "member_key_bytes": 64,
+      "commitments_per_epoch_bytes": 2400,
+      "L_layer_bytes_per_member_max": 6400,
+      "L_layer_bytes_per_member_refresh": 8000,
+      "escrow_s": 0.03443703322703368,
+      "escrow_verify_s": 0.009389811207394815,
+      "fischlin_r": 16,
+      "fischlin_b": 8,
+      "escrow_fischlin_s": 0.034641275213100016,
+      "escrow_fischlin_verify_s": 0.04389436126849614,
+      "escrow_total_s": 0.0690783084401337,
+      "ct_components_bytes": 9744,
+      "ct_proof_bytes": 4192,
+      "escrow_verify_total_s": 0.053284172475890956,
+      "partdec_s": 0.0006139025004813448,
+      "partdec_verify_s": 0.0007366830005776138,
+      "combine_s": 0.000710416500660358,
+      "refresh_mults": 150,
+      "refresh_L_secrets": 205,
+      "refresh_preproc_bytes_per_member": 1980000,
+      "refresh_mult_proof_bytes_per_member": 465600,
+      "refresh_open_bytes_per_member": 25664,
+      "refresh_gjkr_extract_bytes_per_member": 61200,
+      "refresh_comm_bytes_per_member": 4186864,
+      "recovery_p3_bytes_per_dealer_per_failed_member": 19200,
+      "recovery_p4_bytes_per_failed_dealer": 480000,
+      "recovery_verify_s_per_subshare_pair": 0.0011621387511695502,
+      "refresh_cpu_s_per_member_full_verify": 32.09675503328144,
+      "refresh_cpu_s_per_member_optimistic": 1.9420173791611888,
+      "trace_fast_format_search_calls": 91920,
+      "trace_fast_T1": 22980,
+      "trace_fast_T2": 91918,
+      "trace_fast_delta_est_log2": -52.644081593265675,
+      "trace_fast_calls_per_traitor": 390656,
+      "trace_fast_s_per_traitor": 9784.847565304042,
+      "trace_fast_first_calls": 505556,
+      "trace_fast_first_s": 12662.773375360548,
+      "trace_fast_first_s_proofs": 30175.877906994538,
+      "trace_full_single_calls": 656556915,
+      "trace_full_single_T": 3265995,
+      "trace_full_single_delta_est_log2": -55.21324032168152,
+      "trace_full_single_s": 16444926.818534164,
+      "trace_full_any_calls": 10832228346,
+      "trace_full_any_T": 53891226,
+      "trace_full_any_delta_est_log2": -57.16735476677738,
+      "trace_full_any_s": 271317228.3496875
+    },
+    {
+      "n": 100,
+      "k": 40,
+      "t_z": 50,
+      "epochs": 4,
+      "letters": 400,
+      "pk_bytes": 19296,
+      "ct_bytes": 23536,
+      "member_key_bytes": 64,
+      "commitments_per_epoch_bytes": 4800,
+      "L_layer_bytes_per_member_max": 12800,
+      "L_layer_bytes_per_member_refresh": 16000,
+      "escrow_s": 0.06838248325369205,
+      "escrow_verify_s": 0.018779161214799386,
+      "fischlin_r": 16,
+      "fischlin_b": 8,
+      "escrow_fischlin_s": 0.034641275213100016,
+      "escrow_fischlin_verify_s": 0.04389436126849614,
+      "escrow_total_s": 0.10302375846679207,
+      "ct_components_bytes": 19344,
+      "ct_proof_bytes": 4192,
+      "escrow_verify_total_s": 0.06267352248329552,
+      "partdec_s": 0.0006139025004813448,
+      "partdec_verify_s": 0.0007366830005776138,
+      "combine_s": 0.001175272001128178,
+      "refresh_mults": 300,
+      "refresh_L_secrets": 405,
+      "refresh_preproc_bytes_per_member": 7920000,
+      "refresh_mult_proof_bytes_per_member": 931200,
+      "refresh_open_bytes_per_member": 51264,
+      "refresh_gjkr_extract_bytes_per_member": 242400,
+      "refresh_comm_bytes_per_member": 15709664,
+      "recovery_p3_bytes_per_dealer_per_failed_member": 38400,
+      "recovery_p4_bytes_per_failed_dealer": 1920000,
+      "recovery_verify_s_per_subshare_pair": 0.0023242775023391005,
+      "refresh_cpu_s_per_member_full_verify": 220.75131674666554,
+      "refresh_cpu_s_per_member_optimistic": 4.836988534281408,
+      "trace_fast_format_search_calls": 94936,
+      "trace_fast_T1": 23734,
+      "trace_fast_T2": 94933,
+      "trace_fast_delta_est_log2": -53.64396889592227,
+      "trace_fast_calls_per_traitor": 427206,
+      "trace_fast_s_per_traitor": 21190.836794947176,
+      "trace_fast_first_calls": 545876,
+      "trace_fast_first_s": 27077.26302130257,
+      "trace_fast_first_s_proofs": 45987.10376952876,
+      "trace_full_single_calls": 5716594947,
+      "trace_full_single_T": 14255611,
+      "trace_full_single_delta_est_log2": -57.243938602056765,
+      "trace_full_single_s": 283562100.1219475,
+      "trace_full_any_calls": 94197599832,
+      "trace_full_any_T": 234906496,
+      "trace_full_any_delta_est_log2": -59.20089248694508,
+      "trace_full_any_s": 4672513879.757437
+    },
+    {
+      "n": 200,
+      "k": 80,
+      "t_z": 100,
+      "epochs": 4,
+      "letters": 800,
+      "pk_bytes": 38496,
+      "ct_bytes": 42736,
+      "member_key_bytes": 64,
+      "commitments_per_epoch_bytes": 9600,
+      "L_layer_bytes_per_member_max": 25600,
+      "L_layer_bytes_per_member_refresh": 32000,
+      "escrow_s": 0.13627338330700878,
+      "escrow_verify_s": 0.03755786122960853,
+      "fischlin_r": 16,
+      "fischlin_b": 8,
+      "escrow_fischlin_s": 0.034641275213100016,
+      "escrow_fischlin_verify_s": 0.04389436126849614,
+      "escrow_total_s": 0.1709146585201088,
+      "ct_components_bytes": 38544,
+      "ct_proof_bytes": 4192,
+      "escrow_verify_total_s": 0.08145222249810467,
+      "partdec_s": 0.0006139025004813448,
+      "partdec_verify_s": 0.0007366830005776138,
+      "combine_s": 0.0021049830020638182,
+      "refresh_mults": 600,
+      "refresh_L_secrets": 805,
+      "refresh_preproc_bytes_per_member": 31680000,
+      "refresh_mult_proof_bytes_per_member": 1862400,
+      "refresh_open_bytes_per_member": 102464,
+      "refresh_gjkr_extract_bytes_per_member": 964800,
+      "refresh_comm_bytes_per_member": 60763264,
+      "recovery_p3_bytes_per_dealer_per_failed_member": 76800,
+      "recovery_p4_bytes_per_failed_dealer": 7680000,
+      "recovery_verify_s_per_subshare_pair": 0.004648555004678201,
+      "refresh_cpu_s_per_member_full_verify": 1639.5061257891605,
+      "refresh_cpu_s_per_member_optimistic": 13.485792172398941,
+      "trace_fast_format_search_calls": 97936,
+      "trace_fast_T1": 24484,
+      "trace_fast_T2": 97935,
+      "trace_fast_delta_est_log2": -54.6439125439491,
+      "trace_fast_calls_per_traitor": 465194,
+      "trace_fast_s_per_traitor": 45921.86857727413,
+      "trace_fast_first_calls": 587614,
+      "trace_fast_first_s": 58006.622789989466,
+      "trace_fast_first_s_proofs": 78362.32108306001,
+      "trace_full_single_calls": 48705530119,
+      "trace_full_single_T": 60805783,
+      "trace_full_single_delta_est_log2": -59.25955374023023,
+      "trace_full_single_s": 4807991833.753627,
+      "trace_full_any_calls": 801575866348,
+      "trace_full_any_T": 1000718812,
+      "trace_full_any_delta_est_log2": -61.219327500313724,
+      "trace_full_any_s": 79127980131.18721
+    },
+    {
+      "n": 400,
+      "k": 160,
+      "t_z": 200,
+      "epochs": 4,
+      "letters": 1600,
+      "pk_bytes": 76896,
+      "ct_bytes": 81136,
+      "member_key_bytes": 64,
+      "commitments_per_epoch_bytes": 19200,
+      "L_layer_bytes_per_member_max": 51200,
+      "L_layer_bytes_per_member_refresh": 64000,
+      "escrow_s": 0.27205518341364227,
+      "escrow_verify_s": 0.07511526125922682,
+      "fischlin_r": 16,
+      "fischlin_b": 8,
+      "escrow_fischlin_s": 0.034641275213100016,
+      "escrow_fischlin_verify_s": 0.04389436126849614,
+      "escrow_total_s": 0.3066964586267423,
+      "ct_components_bytes": 76944,
+      "ct_proof_bytes": 4192,
+      "escrow_verify_total_s": 0.11900962252772296,
+      "partdec_s": 0.0006139025004813448,
+      "partdec_verify_s": 0.0007366830005776138,
+      "combine_s": 0.003964405003935099,
+      "refresh_mults": 1200,
+      "refresh_L_secrets": 1605,
+      "refresh_preproc_bytes_per_member": 126720000,
+      "refresh_mult_proof_bytes_per_member": 3724800,
+      "refresh_open_bytes_per_member": 204864,
+      "refresh_gjkr_extract_bytes_per_member": 3849600,
+      "refresh_comm_bytes_per_member": 238902464,
+      "recovery_p3_bytes_per_dealer_per_failed_member": 153600,
+      "recovery_p4_bytes_per_failed_dealer": 30720000,
+      "recovery_verify_s_per_subshare_pair": 0.009297110009356402,
+      "refresh_cpu_s_per_member_full_verify": 12645.204345364988,
+      "refresh_cpu_s_per_member_optimistic": 42.21884476014238,
+      "trace_fast_format_search_calls": 100928,
+      "trace_fast_T1": 25232,
+      "trace_fast_T2": 100925,
+      "trace_fast_delta_est_log2": -55.643884367137076,
+      "trace_fast_calls_per_traitor": 504634,
+      "trace_fast_s_per_traitor": 99382.58067647126,
+      "trace_fast_first_calls": 630794,
+      "trace_fast_first_s": 124228.52125547231,
+      "trace_fast_first_s_proofs": 146080.02981224452,
+      "trace_full_single_calls": 410234633363,
+      "trace_full_single_T": 256236435,
+      "trace_full_single_delta_est_log2": -61.26772425196992,
+      "trace_full_single_s": 80791576759.55437,
+      "trace_full_any_calls": 6743756884283,
+      "trace_full_any_T": 4212215355,
+      "trace_full_any_delta_est_log2": -63.23011565112751,
+      "trace_full_any_s": 1328114955818.997
+    }
+  ],
+  "E5_refresh": {
+    "points": [
+      {
+        "n": 25,
+        "k": 10,
+        "t_z": 13,
+        "E": 4,
+        "refreshes": 1,
+        "checks": [
+          {
+            "decrypts": true,
+            "key_commitments": true,
+            "tag_layer": true,
+            "trapdoor_part": true
+          },
+          {
+            "decrypts": true,
+            "key_commitments": true,
+            "tag_layer": true,
+            "trapdoor_part": true,
+            "expired_tags_absent": true
+          }
+        ],
+        "all_checks_pass": true,
+        "wall_s_last_refresh": 40.31749819999095,
+        "old_member_cpu_s_own_mean": 1.241875,
+        "old_member_cpu_s_own_max": 1.3125,
+        "old_member_cpu_s_public": 6.609375,
+        "old_member_cpu_s_total_mean": 7.85125,
+        "new_member_cpu_s_own_mean": 0.015,
+        "new_member_cpu_s_public": 1.859375,
+        "new_member_cpu_s_total_mean": 1.874375,
+        "old_member_bytes_mean": 1189136.0,
+        "old_member_bytes_max": 1189136,
+        "new_member_bytes_mean": 128.0,
+        "bytes_by_kind": {
+          "ek": 2400,
+          "deal:P1": 8390000,
+          "deal:P2": 4130000,
+          "proof:P2": 5910000,
+          "deal:ON": 4800400,
+          "feldman": 405600,
+          "open:O1": 160000,
+          "open:O2": 40000,
+          "open:O3": 80000,
+          "private-open": 90000,
+          "deal:TR": 5721200,
+          "confirm": 2000
+        },
+        "events": [],
+        "blamed": [],
+        "R_e": [],
+        "tau_opened": []
+      },
+      {
+        "n": 50,
+        "k": 20,
+        "t_z": 25,
+        "E": 4,
+        "refreshes": 1,
+        "checks": [
+          {
+            "decrypts": true,
+            "key_commitments": true,
+            "tag_layer": true,
+            "trapdoor_part": true
+          },
+          {
+            "decrypts": true,
+            "key_commitments": true,
+            "tag_layer": true,
+            "trapdoor_part": true,
+            "expired_tags_absent": true
+          }
+        ],
+        "all_checks_pass": true,
+        "wall_s_last_refresh": 219.4548388000112,
+        "old_member_cpu_s_own_mean": 3.2528125,
+        "old_member_cpu_s_own_max": 3.421875,
+        "old_member_cpu_s_public": 39.71875,
+        "old_member_cpu_s_total_mean": 42.9715625,
+        "new_member_cpu_s_own_mean": 0.0496875,
+        "new_member_cpu_s_public": 12.109375,
+        "new_member_cpu_s_total_mean": 12.1590625,
+        "old_member_bytes_mean": 4191200.0,
+        "old_member_bytes_max": 4191200,
+        "new_member_bytes_mean": 128.0,
+        "bytes_by_kind": {
+          "ek": 4800,
+          "deal:P1": 66200000,
+          "deal:P2": 32840000,
+          "proof:P2": 23640000,
+          "deal:ON": 37697600,
+          "feldman": 3060000,
+          "open:O1": 640000,
+          "open:O2": 160000,
+          "open:O3": 320000,
+          "private-open": 360000,
+          "deal:TR": 44640000,
+          "confirm": 4000
+        },
+        "events": [],
+        "blamed": [],
+        "R_e": [],
+        "tau_opened": []
+      },
+      {
+        "n": 100,
+        "k": 40,
+        "t_z": 50,
+        "E": 4,
+        "refreshes": 1,
+        "checks": [
+          {
+            "decrypts": true,
+            "key_commitments": true,
+            "tag_layer": true,
+            "trapdoor_part": true
+          },
+          {
+            "decrypts": true,
+            "key_commitments": true,
+            "tag_layer": true,
+            "trapdoor_part": true,
+            "expired_tags_absent": true
+          }
+        ],
+        "all_checks_pass": true,
+        "wall_s_last_refresh": 1502.9204036999727,
+        "old_member_cpu_s_own_mean": 10.71375,
+        "old_member_cpu_s_own_max": 11.515625,
+        "old_member_cpu_s_public": 302.140625,
+        "old_member_cpu_s_total_mean": 312.854375,
+        "new_member_cpu_s_own_mean": 0.22890625,
+        "new_member_cpu_s_public": 90.515625,
+        "new_member_cpu_s_total_mean": 90.74453125,
+        "old_member_bytes_mean": 15718400.0,
+        "old_member_bytes_max": 15718400,
+        "new_member_bytes_mean": 128.0,
+        "bytes_by_kind": {
+          "ek": 9600,
+          "deal:P1": 528800000,
+          "deal:P2": 263360000,
+          "proof:P2": 94560000,
+          "deal:ON": 300395200,
+          "feldman": 24240000,
+          "open:O1": 2560000,
+          "open:O2": 640000,
+          "open:O3": 1280000,
+          "private-open": 1440000,
+          "deal:TR": 354560000,
+          "confirm": 8000
+        },
+        "events": [],
+        "blamed": [],
+        "R_e": [],
+        "tau_opened": []
+      }
+    ],
+    "E": 4,
+    "rollover": {
+      "n": 25,
+      "k": 10,
+      "t_z": 13,
+      "E": 4,
+      "refreshes": 5,
+      "checks": [
+        {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true
+        },
+        {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true,
+          "expired_tags_absent": true
+        },
+        {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true,
+          "expired_tags_absent": true
+        },
+        {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true,
+          "expired_tags_absent": true
+        },
+        {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true,
+          "expired_tags_absent": true
+        },
+        {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true,
+          "expired_tags_absent": true
+        }
+      ],
+      "all_checks_pass": true,
+      "wall_s_last_refresh": 40.73426569998264,
+      "old_member_cpu_s_own_mean": 1.254375,
+      "old_member_cpu_s_own_max": 1.34375,
+      "old_member_cpu_s_public": 6.734375,
+      "old_member_cpu_s_total_mean": 7.98875,
+      "new_member_cpu_s_own_mean": 0.016875,
+      "new_member_cpu_s_public": 1.84375,
+      "new_member_cpu_s_total_mean": 1.860625,
+      "old_member_bytes_mean": 1195872.0,
+      "old_member_bytes_max": 1195872,
+      "new_member_bytes_mean": 128.0,
+      "bytes_by_kind": {
+        "ek": 2400,
+        "deal:P1": 8390000,
+        "deal:P2": 4130000,
+        "proof:P2": 5910000,
+        "deal:ON": 4800400,
+        "feldman": 405600,
+        "open:O1": 160000,
+        "open:O2": 40000,
+        "open:O3": 80000,
+        "private-open": 90000,
+        "open:TAU": 1600,
+        "deal:TR": 5888000,
+        "confirm": 2000
+      },
+      "events": [],
+      "blamed": [],
+      "R_e": [],
+      "tau_opened": [
+        1
+      ]
+    },
+    "faults": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "E": 2,
+      "all_checks_pass": true,
+      "event_kinds": [
+        "P3",
+        "P4",
+        "blame",
+        "complaint",
+        "complaint-resolved"
+      ],
+      "blamed": [
+        "(1, 1)",
+        "(1, 2)",
+        "(1, 3)",
+        "(1, 4)",
+        "(1, 6)",
+        "(1, 9)"
+      ],
+      "R_e": [
+        3,
+        7
+      ],
+      "complaints": 11,
+      "complaints_resolved": 8,
+      "complaints_by_round": {
+        "P1": 4,
+        "P2": 1,
+        "ON": 2,
+        "feld": 1,
+        "po": 2,
+        "TR": 1
+      },
+      "blame_reasons": [
+        "P1",
+        "P2-proof",
+        "P3",
+        "feld",
+        "open:O2",
+        "po"
+      ],
+      "p3_members": [
+        3,
+        7
+      ],
+      "p4_dealers": [
+        6,
+        7
+      ],
+      "injected": [
+        "2:('P1', 3)",
+        "4:('P1', 5)",
+        "4:('answer', 'P1')",
+        "3:('P2', 'wrong-product')",
+        "5:('P2', 2)",
+        "6:('P3', 'invalid')",
+        "9:('ON', 1)",
+        "2:('feld', 'bad')",
+        "1:('open', 'O2')",
+        "6:('garble', 'P1', 2)",
+        "8:('po', 4)",
+        "9:('po', 5)",
+        "9:('po-answer', 5)",
+        "5:('TR', 6)",
+        "7:silent:['P2', 'P3']",
+        "8:silent:['O1', 'O3']",
+        "3:silent:['PO']"
+      ]
+    },
+    "attack_tests": {
+      "tests": [
+        {
+          "test": "baseline",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "forged multiplication proof (member 1)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            1
+          ],
+          "expected_blamed": [
+            1
+          ]
+        },
+        {
+          "test": "cancelling opened shares in O1 (member 1)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            1
+          ],
+          "expected_blamed": [
+            1
+          ]
+        },
+        {
+          "test": "cancelling opened shares in O2 (member 9)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            9
+          ],
+          "expected_blamed": [
+            9
+          ]
+        },
+        {
+          "test": "single wrong opened share in O2 (member 9)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            9
+          ],
+          "expected_blamed": [
+            9
+          ]
+        },
+        {
+          "test": "cancelling private-opening shares (senders 2, 3)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "false private-opening complaint (new member 4)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "false Feldman complaint, doctored shares (member 5)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            5
+          ],
+          "expected_blamed": [
+            5
+          ]
+        },
+        {
+          "test": "false Feldman complaint, true shares (member 5)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "undecryptable P1 ciphertext (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "dealer grinds its batching coefficients (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "false P1 complaint (member 7)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "wrong value in tag-layer resharing (dealer 4)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            4
+          ],
+          "expected_blamed": [
+            4
+          ]
+        },
+        {
+          "test": "wrong product with a proof for another commitment (member 1)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            1
+          ],
+          "expected_blamed": [
+            1
+          ]
+        },
+        {
+          "test": "private-opening senders guess the receiver's coefficients (2, 3)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "dealer reshares a shifted key (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "dealer deals a non-zero sharing of (0,0) (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one multiplication proof missing (member 1)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            1
+          ],
+          "expected_blamed": [
+            1
+          ]
+        },
+        {
+          "test": "malformed post: short commitment vector in the online round (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one commitment vector missing in P1 (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one opened share missing in O2 (member 9)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            9
+          ],
+          "expected_blamed": [
+            9
+          ]
+        },
+        {
+          "test": "bad Feldman commitment and a wrong share published in its reconstruction (2, 3)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2,
+            3
+          ],
+          "expected_blamed": [
+            2,
+            3
+          ]
+        },
+        {
+          "test": "malformed post: one sharing missing in the online round (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one commitment vector missing in P2 (member 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: ciphertext with two fields (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: multiplication proof with two-field responses (member 1)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            1
+          ],
+          "expected_blamed": [
+            1
+          ]
+        },
+        {
+          "test": "malformed post: opened entry of the wrong shape (member 9)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            9
+          ],
+          "expected_blamed": [
+            9
+          ]
+        },
+        {
+          "test": "malformed post: opened value of the wrong type (member 9)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            9
+          ],
+          "expected_blamed": [
+            9
+          ]
+        },
+        {
+          "test": "malformed post: opened value out of range (member 9)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            9
+          ],
+          "expected_blamed": [
+            9
+          ]
+        },
+        {
+          "test": "malformed post: Feldman matrix one row short (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "private opening: one message left out (sender 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "private opening: two-field ciphertext (sender 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "private opening: sender silent (member 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "malformed complaint: index beyond the dealing (member 7)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            7
+          ],
+          "expected_blamed": [
+            7
+          ]
+        },
+        {
+          "test": "malformed complaint: index of the wrong type (member 7)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            7
+          ],
+          "expected_blamed": [
+            7
+          ]
+        },
+        {
+          "test": "malformed complaint: negative index (member 7)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            7
+          ],
+          "expected_blamed": [
+            7
+          ]
+        },
+        {
+          "test": "malformed Feldman complaint: one share missing (member 5)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            5
+          ],
+          "expected_blamed": [
+            5
+          ]
+        },
+        {
+          "test": "malformed post: one sharing missing in the tag-layer resharing (dealer 4)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            4
+          ],
+          "expected_blamed": [
+            4
+          ]
+        },
+        {
+          "test": "malformed post: one extra sharing in the tag-layer resharing (dealer 4)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            4
+          ],
+          "expected_blamed": [
+            4
+          ]
+        },
+        {
+          "test": "malformed post: one sharing missing in P1 (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one extra sharing in P1 (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one sharing left out of the online round (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "malformed post: one extra sharing in the online round (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "dealer posts its own key constant term (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "dealer posts its own zero-sharing constant term (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "dealer relabels its key sharing (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [],
+          "expected_blamed": []
+        },
+        {
+          "test": "malformed complaint: not a list (member 7)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            7
+          ],
+          "expected_blamed": [
+            7
+          ]
+        },
+        {
+          "test": "malformed complaint: repeated index (member 7)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            7
+          ],
+          "expected_blamed": [
+            7
+          ]
+        },
+        {
+          "test": "copied P1 dealing of an honest dealer (dealer 2 copies dealer 1)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        },
+        {
+          "test": "copied P1 dealing that also claims dealer 1 as its sender (dealer 2)",
+          "passed": true,
+          "checks_pass": true,
+          "blamed": [
+            2
+          ],
+          "expected_blamed": [
+            2
+          ]
+        }
+      ],
+      "attack_count": 49,
+      "all_passed": true,
+      "stop_rule_test": {
+        "test": "t_Z members silent in P2 (2-6): run stops",
+        "passed": true,
+        "stopped": "|R_e u failed| = 5 >= t_Z = 5: run stopped before the online phase"
+      },
+      "delayed_handover_test": {
+        "test": "missing confirmations (new members 2-6): handover postponed, no rerun",
+        "passed": true,
+        "waiting": true,
+        "handover": true,
+        "no_new_messages": true,
+        "checks": {
+          "decrypts": true,
+          "key_commitments": true,
+          "tag_layer": true,
+          "trapdoor_part": true,
+          "expired_tags_absent": true
+        }
+      }
+    }
+  },
+  "paper_numbers": {
+    "functional_ok": true,
+    "old_coalition_opens_new_escrow": false,
+    "full_state_tZ_coalition_opens_new_escrow": true,
+    "honest_accusations": 0,
+    "single_epoch_caught": "10/10",
+    "mixed_epoch_caught": "9/10",
+    "mean_accused_single": 1.0,
+    "mean_accused_mixed": 1.3,
+    "mixed_format_epoch_counts": {
+      "1": 5,
+      "2": 5
+    },
+    "mixed_mean_accused_by_format_epoch": {
+      "1": 1.6,
+      "2": 1.0
+    },
+    "half_eps0_runs": 10,
+    "half_eps0_caught": 9,
+    "half_eps0_honest_accusations": 0,
+    "honest_accusations_all": 0,
+    "P2_victim_framed": true,
+    "checking_runs": 10,
+    "checking_caught_with_proofs": 10,
+    "checking_caught_without_proofs": 0,
+    "checking_honest_accusations": 0,
+    "expiry_rule_ok": true,
+    "n25": {
+      "letters": 100,
+      "ct_KB": 8.9,
+      "pk_KB": 4.8,
+      "L_KB": 3.1,
+      "L_KB_refresh": 3.9,
+      "escrow_ms": 17.5,
+      "escrow_verify_ms": 4.7,
+      "refresh_comm_MB": 1.132,
+      "trace_fast_calls_per_traitor": 355564,
+      "trace_fast_T1": 22223,
+      "trace_fast_T2": 88890,
+      "trace_fast_delta_est_log2": -51.6,
+      "trace_full_single_delta_est_log2": -53.2,
+      "trace_full_any_delta_est_log2": -55.2,
+      "trace_fast_h_per_traitor": 1.26,
+      "trace_fast_first_calls": 466679,
+      "trace_fast_first_h": 1.66,
+      "trace_fast_first_h_proofs": 6.15,
+      "escrow_fischlin_ms": 34.6,
+      "escrow_total_ms": 52.1,
+      "escrow_verify_total_ms": 48.6,
+      "refresh_preproc_MB": 0.477,
+      "refresh_proof_MB": 0.222,
+      "ct_components_KB": 4.8,
+      "ct_proof_KB": 4.1,
+      "escrow_components_ms": 17.5,
+      "escrow_measured_ms": null,
+      "recovery_p3_B": 9600,
+      "recovery_p4_KB": 121.88,
+      "recovery_verify_ms": 0.6,
+      "pairing_ms": 0.819,
+      "trace_full_single_calls": 78729108,
+      "trace_full_single_core_years": 0.0,
+      "trace_full_any_core_years": 0.5
+    },
+    "n50": {
+      "letters": 200,
+      "ct_KB": 13.6,
+      "pk_KB": 9.5,
+      "L_KB": 6.2,
+      "L_KB_refresh": 7.8,
+      "escrow_ms": 34.4,
+      "escrow_verify_ms": 9.4,
+      "refresh_comm_MB": 3.993,
+      "trace_fast_calls_per_traitor": 390656,
+      "trace_fast_T1": 22980,
+      "trace_fast_T2": 91918,
+      "trace_fast_delta_est_log2": -52.6,
+      "trace_full_single_delta_est_log2": -55.2,
+      "trace_full_any_delta_est_log2": -57.2,
+      "trace_fast_h_per_traitor": 2.72,
+      "trace_fast_first_calls": 505556,
+      "trace_fast_first_h": 3.52,
+      "trace_fast_first_h_proofs": 8.38,
+      "escrow_fischlin_ms": 34.6,
+      "escrow_total_ms": 69.1,
+      "escrow_verify_total_ms": 53.3,
+      "refresh_preproc_MB": 1.888,
+      "refresh_proof_MB": 0.444,
+      "ct_components_KB": 9.5,
+      "ct_proof_KB": 4.1,
+      "escrow_components_ms": 34.4,
+      "escrow_measured_ms": null,
+      "recovery_p3_B": 19200,
+      "recovery_p4_KB": 468.75,
+      "recovery_verify_ms": 1.16,
+      "pairing_ms": 0.819,
+      "trace_full_single_calls": 656556915,
+      "trace_full_single_core_years": 0.5,
+      "trace_full_any_core_years": 8.6
+    },
+    "n100": {
+      "letters": 400,
+      "ct_KB": 23.0,
+      "pk_KB": 18.8,
+      "L_KB": 12.5,
+      "L_KB_refresh": 15.6,
+      "escrow_ms": 68.4,
+      "escrow_verify_ms": 18.8,
+      "refresh_comm_MB": 14.982,
+      "trace_fast_calls_per_traitor": 427206,
+      "trace_fast_T1": 23734,
+      "trace_fast_T2": 94933,
+      "trace_fast_delta_est_log2": -53.6,
+      "trace_full_single_delta_est_log2": -57.2,
+      "trace_full_any_delta_est_log2": -59.2,
+      "trace_fast_h_per_traitor": 5.89,
+      "trace_fast_first_calls": 545876,
+      "trace_fast_first_h": 7.52,
+      "trace_fast_first_h_proofs": 12.77,
+      "escrow_fischlin_ms": 34.6,
+      "escrow_total_ms": 103.0,
+      "escrow_verify_total_ms": 62.7,
+      "refresh_preproc_MB": 7.553,
+      "refresh_proof_MB": 0.888,
+      "ct_components_KB": 18.9,
+      "ct_proof_KB": 4.1,
+      "escrow_components_ms": 68.4,
+      "escrow_measured_ms": 76.7,
+      "recovery_p3_B": 38400,
+      "recovery_p4_KB": 1875.0,
+      "recovery_verify_ms": 2.32,
+      "pairing_ms": 0.819,
+      "trace_full_single_calls": 5716594947,
+      "trace_full_single_core_years": 9.0,
+      "trace_full_any_core_years": 148.2
+    },
+    "n200": {
+      "letters": 800,
+      "ct_KB": 41.7,
+      "pk_KB": 37.6,
+      "L_KB": 25.0,
+      "L_KB_refresh": 31.2,
+      "escrow_ms": 136.3,
+      "escrow_verify_ms": 37.6,
+      "refresh_comm_MB": 57.948,
+      "trace_fast_calls_per_traitor": 465194,
+      "trace_fast_T1": 24484,
+      "trace_fast_T2": 97935,
+      "trace_fast_delta_est_log2": -54.6,
+      "trace_full_single_delta_est_log2": -59.3,
+      "trace_full_any_delta_est_log2": -61.2,
+      "trace_fast_h_per_traitor": 12.76,
+      "trace_fast_first_calls": 587614,
+      "trace_fast_first_h": 16.11,
+      "trace_fast_first_h_proofs": 21.77,
+      "escrow_fischlin_ms": 34.6,
+      "escrow_total_ms": 170.9,
+      "escrow_verify_total_ms": 81.5,
+      "refresh_preproc_MB": 30.212,
+      "refresh_proof_MB": 1.776,
+      "ct_components_KB": 37.6,
+      "ct_proof_KB": 4.1,
+      "escrow_components_ms": 136.3,
+      "escrow_measured_ms": null,
+      "recovery_p3_B": 76800,
+      "recovery_p4_KB": 7500.0,
+      "recovery_verify_ms": 4.65,
+      "pairing_ms": 0.819,
+      "trace_full_single_calls": 48705530119,
+      "trace_full_single_core_years": 152.5,
+      "trace_full_any_core_years": 2509.1
+    },
+    "n400": {
+      "letters": 1600,
+      "ct_KB": 79.2,
+      "pk_KB": 75.1,
+      "L_KB": 50.0,
+      "L_KB_refresh": 62.5,
+      "escrow_ms": 272.1,
+      "escrow_verify_ms": 75.1,
+      "refresh_comm_MB": 227.835,
+      "trace_fast_calls_per_traitor": 504634,
+      "trace_fast_T1": 25232,
+      "trace_fast_T2": 100925,
+      "trace_fast_delta_est_log2": -55.6,
+      "trace_full_single_delta_est_log2": -61.3,
+      "trace_full_any_delta_est_log2": -63.2,
+      "trace_fast_h_per_traitor": 27.61,
+      "trace_fast_first_calls": 630794,
+      "trace_fast_first_h": 34.51,
+      "trace_fast_first_h_proofs": 40.58,
+      "escrow_fischlin_ms": 34.6,
+      "escrow_total_ms": 306.7,
+      "escrow_verify_total_ms": 119.0,
+      "refresh_preproc_MB": 120.85,
+      "refresh_proof_MB": 3.552,
+      "ct_components_KB": 75.1,
+      "ct_proof_KB": 4.1,
+      "escrow_components_ms": 272.1,
+      "escrow_measured_ms": null,
+      "recovery_p3_B": 153600,
+      "recovery_p4_KB": 30000.0,
+      "recovery_verify_ms": 9.3,
+      "pairing_ms": 0.819,
+      "trace_full_single_calls": 410234633363,
+      "trace_full_single_core_years": 2561.9,
+      "trace_full_any_core_years": 42114.2
+    },
+    "rho0.05": {
+      "PAPR_privacy_log2": -128.0,
+      "PAPR_liveness_log2": -103.1,
+      "R1_privRcorrupt_log2": -103.1,
+      "R2_privRcorrupt_log2": -83.9,
+      "ours_liveness_log2": -107.1,
+      "ours_frame_log2": -103.1
+    },
+    "rho0.10": {
+      "PAPR_privacy_log2": -80.5,
+      "PAPR_liveness_log2": -62.1,
+      "R1_privRcorrupt_log2": -62.1,
+      "R2_privRcorrupt_log2": -48.3,
+      "ours_liveness_log2": -65.0,
+      "ours_frame_log2": -62.1
+    },
+    "rho0.15": {
+      "PAPR_privacy_log2": -54.6,
+      "PAPR_liveness_log2": -40.1,
+      "R1_privRcorrupt_log2": -40.1,
+      "R2_privRcorrupt_log2": -29.7,
+      "ours_liveness_log2": -42.4,
+      "ours_frame_log2": -40.1
+    },
+    "rho0.20": {
+      "PAPR_privacy_log2": -37.5,
+      "PAPR_liveness_log2": -26.1,
+      "R1_privRcorrupt_log2": -26.1,
+      "R2_privRcorrupt_log2": -18.1,
+      "ours_liveness_log2": -27.9,
+      "ours_frame_log2": -26.1
+    },
+    "rho0.25": {
+      "PAPR_privacy_log2": -25.5,
+      "PAPR_liveness_log2": -16.5,
+      "R1_privRcorrupt_log2": -16.5,
+      "R2_privRcorrupt_log2": -10.5,
+      "ours_liveness_log2": -17.9,
+      "ours_frame_log2": -16.5
+    },
+    "rho0.30": {
+      "PAPR_privacy_log2": -16.8,
+      "PAPR_liveness_log2": -9.9,
+      "R1_privRcorrupt_log2": -9.9,
+      "R2_privRcorrupt_log2": -5.6,
+      "ours_liveness_log2": -10.9,
+      "ours_frame_log2": -9.9
+    },
+    "rho0.35": {
+      "PAPR_privacy_log2": -10.4,
+      "PAPR_liveness_log2": -5.3,
+      "R1_privRcorrupt_log2": -5.3,
+      "R2_privRcorrupt_log2": -2.5,
+      "ours_liveness_log2": -6.1,
+      "ours_frame_log2": -5.3
+    },
+    "rho0.40": {
+      "PAPR_privacy_log2": -5.9,
+      "PAPR_liveness_log2": -2.5,
+      "R1_privRcorrupt_log2": -2.5,
+      "R2_privRcorrupt_log2": -0.9,
+      "ours_liveness_log2": -2.9,
+      "ours_frame_log2": -2.5
+    },
+    "min_committee": [
+      {
+        "rho": 0.1,
+        "ours_n": 57,
+        "papr_n": 64
+      },
+      {
+        "rho": 0.15,
+        "ours_n": 93,
+        "papr_n": 96
+      },
+      {
+        "rho": 0.2,
+        "ours_n": 153,
+        "papr_n": 154
+      },
+      {
+        "rho": 0.25,
+        "ours_n": 257,
+        "papr_n": 266
+      },
+      {
+        "rho": 0.3,
+        "ours_n": 491,
+        "papr_n": 494
+      }
+    ],
+    "refresh_n25": {
+      "checks_pass": true,
+      "MB_per_member": 1.13,
+      "cpu_s_per_member": 7.9,
+      "cpu_s_own": 1.24,
+      "cpu_s_public": 6.6,
+      "public_share_of_cpu": 0.842,
+      "new_member_cpu_s": 1.9,
+      "new_member_MB": 0.0,
+      "wall_s": 40.3
+    },
+    "refresh_n50": {
+      "checks_pass": true,
+      "MB_per_member": 4.0,
+      "cpu_s_per_member": 43.0,
+      "cpu_s_own": 3.25,
+      "cpu_s_public": 39.7,
+      "public_share_of_cpu": 0.924,
+      "new_member_cpu_s": 12.2,
+      "new_member_MB": 0.0,
+      "wall_s": 219.5
+    },
+    "refresh_n100": {
+      "checks_pass": true,
+      "MB_per_member": 14.99,
+      "cpu_s_per_member": 312.9,
+      "cpu_s_own": 10.71,
+      "cpu_s_public": 302.1,
+      "public_share_of_cpu": 0.966,
+      "new_member_cpu_s": 90.7,
+      "new_member_MB": 0.0,
+      "wall_s": 1502.9
+    },
+    "refresh_rollover_epochs": 6,
+    "refresh_rollover_checks_pass": true,
+    "refresh_rollover_tau_opened": 1,
+    "refresh_faults": {
+      "n": 9,
+      "k": 3,
+      "t_z": 5,
+      "E": 2,
+      "all_checks_pass": true,
+      "event_kinds": [
+        "P3",
+        "P4",
+        "blame",
+        "complaint",
+        "complaint-resolved"
+      ],
+      "blamed": [
+        "(1, 1)",
+        "(1, 2)",
+        "(1, 3)",
+        "(1, 4)",
+        "(1, 6)",
+        "(1, 9)"
+      ],
+      "R_e": [
+        3,
+        7
+      ],
+      "complaints": 11,
+      "complaints_resolved": 8,
+      "complaints_by_round": {
+        "P1": 4,
+        "P2": 1,
+        "ON": 2,
+        "feld": 1,
+        "po": 2,
+        "TR": 1
+      },
+      "blame_reasons": [
+        "P1",
+        "P2-proof",
+        "P3",
+        "feld",
+        "open:O2",
+        "po"
+      ],
+      "p3_members": [
+        3,
+        7
+      ],
+      "p4_dealers": [
+        6,
+        7
+      ],
+      "injected": [
+        "2:('P1', 3)",
+        "4:('P1', 5)",
+        "4:('answer', 'P1')",
+        "3:('P2', 'wrong-product')",
+        "5:('P2', 2)",
+        "6:('P3', 'invalid')",
+        "9:('ON', 1)",
+        "2:('feld', 'bad')",
+        "1:('open', 'O2')",
+        "6:('garble', 'P1', 2)",
+        "8:('po', 4)",
+        "9:('po', 5)",
+        "9:('po-answer', 5)",
+        "5:('TR', 6)",
+        "7:silent:['P2', 'P3']",
+        "8:silent:['O1', 'O3']",
+        "3:silent:['PO']"
+      ]
+    },
+    "refresh_attack_tests_passed": true,
+    "refresh_attack_tests": 49
+  },
+  "runtime_s": 5416.971334934235,
+  "machine_note": "Windows AMD64 python 3.12.10 (device-dependent: timings only)"
+}
