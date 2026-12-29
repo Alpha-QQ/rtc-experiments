@@ -4,6 +4,42 @@ All settings live in `main.py` (CONFIG). All device-independent settings and
 results (parameters, means, standard deviations, the exact numbers quoted in
 the paper) are written to ONE file: `results.json`.
 
+## Version 2026-12-24
+
+- Late complaints (`papr_tc/refresh_run.py`): a member of C_{e+1} that was
+  offline in the complaint round of the tag-layer resharing complains when it
+  comes back, before the handover; the dealer answers as usual. If the dealing
+  is discarded, the combined set (the first t_Z verified dealers not
+  discarded) is determined again in public and every receiver recomputes its
+  shares from the subshares it holds. A confirmation states that all
+  subshares of every verified dealer verified, so it stays valid. Nothing is
+  run again.
+- The fault-injection run adds one such receiver (member 7) and a dealer that
+  leaves its late complaint unanswered.
+- New test `late_complaint_test` (in the attack tests): one corrupted dealer
+  and five offline receivers stall the handover; their late complaints end the
+  stall with no rerun and correct states.
+- `fill_paper.py` fills `\rfFaultLate`. Timing and cost code is unchanged.
+- `results-laptop-2026-12-24.json`: full laptop run of this version.
+
+## Version 2026-12-15b
+
+- The example committee is now n = 99 (t_Z = 50, k = 40), so that
+  n = 2 t_Z - 1. CONFIG: `main_n`, the cost point and the refresh point
+  (99, 40, 50), and `escrow_timing_letters` = 99 * 4 = 396. The other cost
+  points are unchanged.
+- `results-bounds.json` holds the sampling bounds for n = 99
+  (`python main.py --bounds-only`); the bounds for n = 100 used with the
+  earlier results files are kept in `results-bounds-n100.json`.
+- `fill_paper.py` takes the example size from `config.main_n`.
+
+## Version 2026-12-15
+
+- `fill_paper.py` also fills the full tracer's decoder queries and its time
+  against decoders that check proofs (every test escrow then carries a
+  trapdoor proof, costed as the escrow's Fischlin proof). No experiment code
+  changed; the results files of 2026-12-08 stay valid.
+
 ## Version 2026-12-07b
 
 - The trapdoor of period j is the pair (tau_j^A, tau_j^C) with public
@@ -177,12 +213,11 @@ Time and memory of the paper profile on the Intel Core i7-12700H laptop: the
 60 minutes, mostly in the refresh at n = 100, so expect 1.5 to 2 hours and up
 to about 5 GB of RAM. Close other programs.
 
-The paper's numbers come from three files: `results-laptop-2026-11-30.json`
-(full laptop run of version 2026-11-30), `results-costs-laptop-2026-11-30.json`
-(unit costs and cost model, `--costs-only` of version 2026-11-30b) and
-`results-bounds.json` (sampling bounds). `results-laptop-2026-11-20.json` is
-the run of version 2026-11-20b, kept for reference. A new run writes
-`results.json`.
+The paper's numbers come from `results-laptop-2026-12-24.json` (full laptop
+run of version 2026-12-24, 96 minutes, all checks and attack tests passed),
+which also contains the sampling bounds of `results-bounds.json`. The older
+`results-*.json` files are the runs of earlier versions, kept for reference. A
+new run writes `results.json`.
 
 ## Windows (PowerShell), step by step
 

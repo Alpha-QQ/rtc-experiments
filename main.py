@@ -160,7 +160,7 @@ CONFIG = {
         # E1 committee-sampling bounds
         "population_N": 100_000,
         "rhos": [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40],
-        "main_n": 100, "main_k_R2": 40, "main_t_z": 50,
+        "main_n": 99, "main_k_R2": 40, "main_t_z": 50,
         "target_log2": -40,
         # silent (offline) honest members allowed per refresh, as a fraction of n
         "off_frac": 0.05,
@@ -170,18 +170,18 @@ CONFIG = {
                        "trace_runs_half": 10, "trace_runs_checking": 10, "trace_eps": [1.0, 0.5], "trace_cap": 600},
         "protocol_timing_reps": 10,
         # E3 cost model at deployment sizes: (n, k, t_z)
-        "cost_points": [[25, 10, 13], [50, 20, 25], [100, 40, 50], [200, 80, 100], [400, 160, 200]],
+        "cost_points": [[25, 10, 13], [50, 20, 25], [99, 40, 50], [200, 80, 100], [400, 160, 200]],
         "epochs": 4,
         "trace_eps": 0.5, "trace_delta_log2": -40,
         # E4 micro-benchmarks
         "bench_reps": 400, "bench_msm_size": 400,
         # escrow timing at real ciphertext size (letters = n * epochs)
-        "escrow_timing_letters": 400, "escrow_timing_reps": 5,
+        "escrow_timing_letters": 396, "escrow_timing_reps": 5,
         # E5 distributed refresh (real messages, no ideal functionality): one
         # measured refresh per (n, k, t_z) with windows of refresh_E epochs, a
         # roll-over run over refreshes > E epochs, and a run with injected faults
         "refresh_E": 4,
-        "refresh_points": [[25, 10, 13], [50, 20, 25], [100, 40, 50]],
+        "refresh_points": [[25, 10, 13], [50, 20, 25], [99, 40, 50]],
         "refresh_rollover": {"n": 25, "k": 10, "t_z": 13, "E": 4, "refreshes": 5},
         "refresh_faults": {"n": 9, "k": 3, "t_z": 5, "E": 2},
     },
@@ -192,7 +192,7 @@ CONFIG["quick"].update({
     "functional": {"n": 7, "k": 2, "t_z": 4, "epochs": 3, "trace_runs": 4, "trace_runs_half": 2,
                    "trace_runs_checking": 2,
                    "trace_eps": [1.0], "trace_cap": 200},
-    "protocol_timing_reps": 3, "cost_points": [[100, 40, 50]],
+    "protocol_timing_reps": 3, "cost_points": [[99, 40, 50]],
     "bench_reps": 50, "bench_msm_size": 100,
     "escrow_timing_letters": 50, "escrow_timing_reps": 2,
     "refresh_E": 2, "refresh_points": [[9, 3, 5]],

@@ -344,9 +344,48 @@ def run_attack_tests(seed=7):
             rr.HOOKS.clear()
     stop = run_stop_test(seed)
     delay = run_delayed_handover_test(seed)
+    late = run_late_complaint_test(seed)
     return {"tests": out, "attack_count": len(out) - 1,      # without the baseline
-            "all_passed": all(t["passed"] for t in out) and stop["passed"] and delay["passed"],
-            "stop_rule_test": stop, "delayed_handover_test": delay}
+            "all_passed": all(t["passed"] for t in out) and stop["passed"] and delay["passed"] and late["passed"],
+            "stop_rule_test": stop, "delayed_handover_test": delay, "late_complaint_test": late}
+
+
+def run_late_complaint_test(seed=7):
+    """Corrupted dealer 1 sends wrong tag-layer shares to new members 1-5 (n - t_Z + 1 = 5),
+    which are offline in the complaint round, and leaves their late complaints unanswered.
+    Without late complaints these five cannot confirm and the handover waits forever.
+    When they come back, their late complaints discard dealer 1's resharing, the dealer
+    set is determined again, every receiver recomputes its shares, the five confirm,
+    earlier confirmations stay valid, and the handover happens, with no rerun and
+    correct states."""
+    name = "corrupted dealer vs offline receivers 1-5: late complaints end the stall"
+    rr.HOOKS.clear()
+    try:
+        cheat = [(1, ("TR", j), [0]) for j in (1, 2, 3, 4, 5)] + [(1, ("late-answer", "TR"), "silent")]
+        run = rr.RefreshRun(9, 3, 5, 2, random.Random(seed),
+                            faults={"cheat": {1: cheat}, "offline_compl": {(1, "TR"): {1, 2, 3, 4, 5}},
+                                    "late_return": {1: set()}})
+        run.bootstrap()
+        old_keys = {i: m.key[0] for i, m in run.com.m.items()}
+        run.meter = rr.Meter()
+        run.refresh()
+        stalled = run.pending is not None and run.epoch == 1 and len(run.confirmed) == 4
+        still = not run.confirm(list(range(1, 10)))         # confirming again does not help
+        before = dict(run.meter.kind)
+        run.late_complaints([1, 2, 3, 4, 5])
+        dealer_dropped = 1 not in run.tr["Pt"]
+        kept = len(run.confirmed) == 4                       # earlier confirmations stay valid
+        done = run.confirm([1, 2, 3, 4, 5])
+        after = dict(run.meter.kind)
+        new_kinds = {k for k in after if after[k] != before.get(k)}
+        no_rerun = new_kinds <= {"complaint:TR-late", "confirm"}
+        chk = run.check_epoch(old_keys)
+        ok = stalled and still and dealer_dropped and kept and done and no_rerun and run.epoch == 2 and all(chk.values())
+        return {"test": name, "passed": ok, "stalled_before": stalled and still, "dealer_dropped": dealer_dropped,
+                "confirmations_kept": kept,
+                "handover": done, "new_message_kinds": sorted(new_kinds), "checks": chk}
+    except Exception as ex:
+        return {"test": name, "passed": False, "error": f"{type(ex).__name__}: {ex}"}
 
 
 def run_delayed_handover_test(seed=7):

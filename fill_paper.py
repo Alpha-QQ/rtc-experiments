@@ -30,12 +30,21 @@ def years(x):
     return f"{x:,.1f}".replace(",", "{,}")
 
 
+def sci(x):
+    e = len(str(int(x))) - 1
+    mant = x / 10 ** e
+    if round(mant, 1) >= 10:
+        mant, e = mant / 10, e + 1
+    return f"{mant:.1f}\\times10^{{{e}}}"
+
+
 def build(res, machine):
     pn = res["paper_numbers"]
     f = res["E2_functional"]
     t = f["tracing"]["summary"]
-    main = pn["n100"]
-    c100 = next(c for c in res["E3_costs"] if c["n"] == 100)   # unrounded values, so text and tables agree
+    nm = res["config"]["main_n"]                               # the example committee size
+    main = pn[f"n{nm}"]
+    c100 = next(c for c in res["E3_costs"] if c["n"] == nm)   # unrounded values, so text and tables agree
     rho10 = pn["rho0.10"]
     m = {
         "machine": machine,
@@ -75,7 +84,7 @@ def build(res, machine):
         "fastFirstCalls": f"{main['trace_fast_first_calls']:,}".replace(",", "{,}"),
         "preprocMB": f"{c100['refresh_preproc_bytes_per_member'] / 2**20:.1f}",
         # from the unrounded byte count (the rounded paper number would round twice)
-        "proofMB": f"{next(c for c in res['E3_costs'] if c['n'] == 100)['refresh_mult_proof_bytes_per_member'] / 2**20:.2f}",
+        "proofMB": f"{c100['refresh_mult_proof_bytes_per_member'] / 2**20:.2f}",
         "ctCompKB": f"{main['ct_components_KB']:.1f}",
         "ctProofKB": f"{main['ct_proof_KB']:.1f}",
         "escrowCompMs": f"{c100['escrow_s'] * 1e3:.0f}",
@@ -104,11 +113,19 @@ def build(res, machine):
                      "verified" if pn["expiry_rule_ok"] else "FAILED"),
         "fullSingleY": years(c100["trace_full_single_s"] / (3600 * 24 * 365)),
         "fullAnyY": years(c100["trace_full_any_s"] / (3600 * 24 * 365)),
+        # decoder queries of the full tracer, and its time when every test escrow
+        # also carries a trapdoor proof (decoders that check proofs)
+        "fullSingleCalls": sci(c100["trace_full_single_calls"]),
+        "fullAnyCalls": sci(c100["trace_full_any_calls"]),
+        "fullSingleYProof": years((c100["trace_full_single_s"] + c100["trace_full_single_calls"]
+                                   * c100["escrow_fischlin_s"]) / (3600 * 24 * 365)),
+        "fullAnyYProof": years((c100["trace_full_any_s"] + c100["trace_full_any_calls"]
+                                * c100["escrow_fischlin_s"]) / (3600 * 24 * 365)),
     }
     e5 = res.get("E5_refresh")
     if e5:
         by_n = {r["n"]: r for r in e5["points"]}
-        r100 = by_n.get(100, e5["points"][-1])
+        r100 = by_n.get(nm, e5["points"][-1])
         ro, fd = e5["rollover"], e5["faults"]
         m.update({
             "rfMBc": f"{r100['old_member_bytes_mean'] / 2**20:.1f}",
@@ -131,6 +148,7 @@ def build(res, machine):
             "rfFaultBlamed": str(len(fd["blamed"])),
             "rfFaultPthree": str(len(fd.get("p3_members", []))),
             "rfFaultPfour": str(len(fd.get("p4_dealers", []))),
+            "rfFaultLate": str(fd.get("late_complaints", 0)),
             "rfAttackN": str(e5["attack_tests"]["attack_count"]),
             "rfAttackOK": "passed" if e5["attack_tests"]["all_passed"] else "FAILED",
         })

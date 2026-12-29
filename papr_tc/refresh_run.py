@@ -334,6 +334,8 @@ class RefreshRun:
         self.blamed = defaultdict(set)
         self.R_e = defaultdict(set)
         self.pending = None
+        self.late_pending = {}  # receiver -> {dealer: indices of bad shares not yet complained about}
+        self.tr = None          # state of the last tag-layer resharing until its handover
         self.epoch = 0
         self.p4_posted = set()
         fixed()
@@ -483,6 +485,9 @@ class RefreshRun:
         disqualified)."""
         shares = {}
         disq = set()
+        # members of com_to offline in this complaint round (fault injection): they
+        # cannot complain now and keep their bad shares for a late complaint
+        offline = self.faults.get("offline_compl", {}).get((self.epoch, rnd), set())
         for d, dl in list(dealings.items()):
             with self.meter.public(com_to.label):
                 wf = self.well_formed(com_to, dl)
@@ -500,6 +505,11 @@ class RefreshRun:
                 else:
                     silent_complaint = False
                 bad = HOOKS.get("falsecompl", lambda s, rnd, d, j, bad: bad)(self, rnd, d, j, bad)
+                if j in offline:
+                    if bad:
+                        self.late_pending.setdefault(j, {})[d] = list(bad)
+                    shares[(d, j)] = sh
+                    continue
                 if (not isinstance(bad, list)
                         or not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x < len(dl.C) for x in bad)
                         or len(set(bad)) != len(bad)):
@@ -1155,11 +1165,36 @@ class RefreshRun:
             if not ok0:   # the dealt values are not the dealer's tag-layer shares
                 self.blame(old, d, "TR-const")
                 del tdeal[d]
+        self.late_pending = {}
         trec, disq = self.collect(old, new, tdeal, "TR")
         valid_d = sorted(d for d in tdeal if d not in disq)
-        if len(valid_d) < t:
+        self.tr = {"tags": tags, "tdeal": tdeal, "trec": trec, "valid": valid_d, "old": old, "new": new}
+        self._combine_tr()
+        # step 5: confirmations. A member of C_{e+1} whose key matches A_{e+1,i'}
+        # and whose tag-layer shares verified confirms on BB; the handover waits for
+        # t_Z confirmations, and missing confirmations only postpone it, with no new
+        # protocol message. Receivers that were offline in the complaint round and
+        # come back complain late first (late_round).
+        noconf = self.faults.get("noconfirm", {}).get(e, set())
+        self.pending = (old, new, e)
+        self.confirmed = set()
+        back = self.faults.get("late_return", {}).get(e)
+        if back is None:                     # by default they come back in the first late round
+            back = set(self.late_pending)
+        if back:
+            self.late_complaints(sorted(back))
+        self.confirm([j for j in new.m if j not in noconf])
+        return new
+
+    def _combine_tr(self):
+        """Public: combine the resharing of the tag layer over the first t_Z verified
+        dealers; every receiver computes its shares from the subshares it holds."""
+        t, mt, tr = self.t, self.meter, self.tr
+        old, new, tags, tdeal, trec = tr["old"], tr["new"], tr["tags"], tr["tdeal"], tr["trec"]
+        if len(tr["valid"]) < t:
             raise RuntimeError("tag-layer resharing needs t valid dealers (honest participation fails)")
-        Pt = valid_d[:t]
+        Pt = tr["valid"][:t]
+        tr["Pt"] = Pt
         lam = lagrange_at_zero(Pt)
         for s, tg in enumerate(tags):
             with mt.public(new.label):
@@ -1169,14 +1204,46 @@ class RefreshRun:
                 with mt.own(new.label, j):
                     mem.sh[("tag", tg)] = (sum(l * trec[(d, j)][s][0] for l, d in zip(lam, Pt)) % P,
                                            sum(l * trec[(d, j)][s][1] for l, d in zip(lam, Pt)) % P)
-        # step 5: confirmations. A member of C_{e+1} whose key matches A_{e+1,i'}
-        # confirms on BB; the handover waits for t_Z confirmations, and missing
-        # confirmations only postpone it, with no new protocol message.
-        noconf = self.faults.get("noconfirm", {}).get(e, set())
-        self.pending = (old, new, e)
-        self.confirmed = set()
-        self.confirm([j for j in new.m if j not in noconf])
-        return new
+
+    def late_complaints(self, members):
+        """Late-complaint round before the handover: each returning member of C_{e+1}
+        that was offline in the complaint round of the tag-layer resharing complains
+        about its bad shares; the dealer answers in the next round as usual. If a
+        dealing is discarded, the combined set (the first t_Z verified dealers not
+        discarded) is determined again in public and every receiver recomputes its
+        shares from the subshares it holds. Confirmations stay valid. Nothing is run
+        again."""
+        if self.pending is None or self.tr is None:
+            return
+        old, new, e = self.pending
+        tr = self.tr
+        discarded = set()
+        for j in members:
+            for d, bad in sorted(self.late_pending.pop(j, {}).items()):
+                dl = tr["tdeal"][d]
+                for idx in bad:
+                    self.meter.post(new.label, j, 4, "complaint:TR-late")
+                    self.meter.events.append(("complaint", "TR-late", d, j, dl.names[idx]))
+                    if old.m[d].cheat.get(("late-answer", "TR")) == "silent":
+                        self.meter.events.append(("late-unanswered", "TR", d, j))
+                        discarded.add(d)
+                        break
+                    ans = self.answer_complaint(old, d, new, j, dl, idx, "TR-late")
+                    if ans is None:
+                        discarded.add(d)
+                        break
+                    tr["trec"][(d, j)][idx] = ans
+        if discarded:
+            tr["valid"] = [d for d in tr["valid"] if d not in discarded]
+            self.meter.events.append(("dealer-set-redetermined", "TR", sorted(discarded)))
+            self._combine_tr()
+            # a confirmation states that all subshares of every verified dealer verified,
+            # so it stays valid for the smaller dealer set
+
+    def tr_ok(self, j):
+        """Receiver j's check of its tag-layer subshares: no unresolved bad subshare
+        from any verified dealer, so its confirmation holds for every dealer set."""
+        return self.tr is None or not (set(self.late_pending.get(j, {})) & set(self.tr.get("valid", ())))
 
     def confirm(self, members):
         """Post the confirmations of `members`; hand over once t_Z are posted.
@@ -1186,7 +1253,8 @@ class RefreshRun:
         old, new, e = self.pending
         for j in members:
             mem = new.m[j]
-            if j in self.confirmed or mem.key is None or ped(*mem.key) != self.A[(e + 1, j)]:
+            if (j in self.confirmed or mem.key is None or ped(*mem.key) != self.A[(e + 1, j)]
+                    or not self.tr_ok(j)):
                 continue
             self.meter.post(new.label, j, EB + SB, "confirm")      # signature under the role key
             self.confirmed.add(j)
@@ -1203,6 +1271,8 @@ class RefreshRun:
         self.epoch = e + 1
         self.com = new
         self.pending = None
+        self.tr = None
+        self.late_pending = {}
         return True
 
     # ------------------------------------------------------------ checks (harness only)
@@ -1306,12 +1376,15 @@ FAULT_PLAN = {
         (9, ("po", 5), True),             # wrong private-opening share to new member 5 ...
         (9, ("po-answer", 5), True),      # ... answered with an invalid share: blamed
         (5, ("TR", 6), [0]),              # tag-layer resharing: wrong share to new member 6; answered
-    ]},
+        (1, ("TR", 7), [0]),              # tag-layer resharing: wrong share to new member 7, offline in the
+        (1, ("late-answer", "TR"), "silent"),  # complaint round; its late complaint is not answered: dealing
+    ]},                                   # discarded, dealer set determined again, no rerun
     "silent": {1: {
         7: {"P2", "P3"},                  # silent in P2 (goes to P3) and in P3 as a dealer (goes to P4)
         8: {"O1", "O3"},                  # silent in the opening rounds O1 and O3
         3: {"PO"},                        # silent in the private opening
     }},
+    "offline_compl": {(1, "TR"): {7}},    # new member 7 offline in the complaint round of the resharing
 }
 
 
@@ -1328,5 +1401,8 @@ def run_fault_demo(n, k, t, E, rng):
             "blame_reasons": sorted({ev[1] for ev in r["events"] if ev[0] == "blame"}),
             "p3_members": sorted(int(ev[1]) for ev in r["events"] if ev[0] == "P3"),
             "p4_dealers": sorted(int(ev[1]) for ev in r["events"] if ev[0] == "P4"),
+            "late_complaints": sum(1 for ev in r["events"] if ev[0] == "complaint" and ev[1] == "TR-late"),
+            "dealer_set_redetermined": sum(1 for ev in r["events"] if ev[0] == "dealer-set-redetermined"),
             "injected": [f"{m}:{key}" for (m, key, _) in FAULT_PLAN["cheat"][1]]
-                        + [f"{m}:silent:{sorted(r_)}" for m, r_ in FAULT_PLAN["silent"][1].items()]}
+                        + [f"{m}:silent:{sorted(r_)}" for m, r_ in FAULT_PLAN["silent"][1].items()]
+                        + [f"{m}:offline:{rnd}" for (_, rnd), ms in FAULT_PLAN["offline_compl"].items() for m in sorted(ms)]}
